@@ -1,19 +1,26 @@
 # Connect an agent
 
-Your administrator gives you the address, such as `https://fleet.example.com/mcp`, and a client id for your
-program. You sign in with your own OllieFMS account.
+Your administrator gives you the address, such as `https://fleet.example.com/mcp`, and a client id if your program
+needs one. You sign in with your own OllieFMS account.
 
-**Claude (web, desktop, phone):** Customize, Connectors, add a custom connector. Enter the address, and the client
-id under the advanced settings. Leave the secret empty. Then connect and sign in.
+**Claude (web, desktop, phone):** Customize, Connectors, add a custom connector. Enter the address. If you were given
+a client id, enter it under the advanced settings, and leave the secret empty. Then connect and sign in.
 
 **Claude Code:**
 
 ```sh
-claude mcp add --transport http --client-id <client id> --callback-port 8765 ollie https://fleet.example.com/mcp
+claude mcp add --transport http ollie https://fleet.example.com/mcp
 claude mcp login ollie
 ```
 
-**ChatGPT:** with developer mode on, add a connector with the address, choose OAuth, and enter the client id.
+With a client id, the first line is
+`claude mcp add --transport http --client-id <client id> --callback-port 8765 ollie https://fleet.example.com/mcp`.
+
+**ChatGPT:** with developer mode on, add a connector with the address and choose OAuth. Enter the client id if you were
+given one.
+
+OllieFMS then asks whether the program may act for you, and shows where it comes from, such as claude.ai. Allow it
+only if you started this yourself just now.
 
 **On your own computer,** when the server can't be reached from the internet: see
 [On one computer](setup.md#on-one-computer).

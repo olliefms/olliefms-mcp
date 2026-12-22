@@ -71,7 +71,37 @@ and what an external identity provider needs.
 
 ### 3. Let programs sign people in
 
-Each program is a client of OllieFMS's own sign-in. Register the ones you allow, on the server:
+OllieFMS has to know a program before it can ask anyone to sign in. There are two ways, and both can be used.
+
+**By the program's web address.** Claude's apps and Claude Code each publish a page saying who they are, and OllieFMS
+reads it. Nobody registers anything or hands out client ids. Set this on the OllieFMS server, not here, and restart it:
+
+```sh
+IDP_CIMD=on
+IDP_CIMD_HOSTS=claude.ai
+```
+
+It needs an OllieFMS server from pull request 137 (22 December 2026) or later, with built-in sign-in, that can reach
+those hosts on port 443. It is off until you turn it on.
+
+- **Name the hosts** whose programs may connect, separated by commas. Left out, any program on the internet may ask your people for access.
+- **To limit what these programs may ever do**, whoever uses them, add `IDP_CIMD_SCOPES`, such as
+  `IDP_CIMD_SCOPES=loads:read,trips:read`. Left out, an agent can do what its person can.
+- **The person is asked at every sign-in**, and shown the program's host and what it wants.
+- **To stop one for everybody**, use `olliefms idp client disable <its address>`. `olliefms idp client list` shows the
+  addresses.
+- **ChatGPT** publishes such a page too, on `chatgpt.com`. We haven't tried it. If it is refused, register it as below.
+
+Check it:
+
+```sh
+curl https://fleet.example.com/.well-known/oauth-authorization-server/idp    # has "client_id_metadata_document_supported": true
+```
+
+The server's [guide to agents](https://github.com/olliefms/olliefms-server/blob/main/docs/operations/agents.md) has the
+limits, and what to do when a program is refused.
+
+**By registering it.** For a program that has no such page, or to choose the limits of each one. On the server:
 
 ```sh
 # Claude on the web, desktop and phone
@@ -91,9 +121,10 @@ uses it, add `--scope`, such as `--scope loads:read --scope trips:read`. To stop
 
 Leave out `--first-party`: it skips the question.
 
-Or let programs register themselves with the server's `IDP_DCR=on` and `IDP_DCR_SCOPES`. A program that did so can
-never manage users, devices or webhooks. The server's README explains the limits. With an external identity
-provider, register the clients there.
+A program that knows neither way may register itself, with the server's `IDP_DCR=on` and `IDP_DCR_SCOPES`. A program
+that did so can never manage users, devices or webhooks. The server's README explains the limits.
+
+With an external identity provider, register the clients there: `IDP_CIMD` and `IDP_DCR` are for built-in sign-in.
 
 ## Settings
 
