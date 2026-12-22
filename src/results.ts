@@ -33,6 +33,27 @@ export function pick(value: unknown, fields: readonly string[]): unknown {
   );
 }
 
+type Line = { coordinates: unknown[] };
+/** Changes what is found at the end of a path, in a copy. Undefined takes it out. */
+function at(value: unknown, [name, ...rest]: string[], change: (found: unknown) => unknown): unknown {
+  if (name === undefined) return change(value);
+  if (Array.isArray(value)) return value.map((item) => at(item, [name, ...rest], change));
+  if (!value || typeof value !== "object" || !(name in value)) return value;
+  const { [name]: found, ...others } = value as Record<string, unknown>;
+  const now = at(found, rest, change);
+  return now === undefined ? others : { ...(value as object), [name]: now };
+}
+
+/** Every nth point of a line, and always its last. */
+const thinned = (nth: number) => (line: unknown) => {
+  const points = (line as Line | null)?.coordinates;
+  if (!Array.isArray(points)) return line;
+  return {
+    ...(line as Line),
+    coordinates: points.filter((_, i) => i % nth === 0 || i === points.length - 1),
+  };
+};
+
 /** A record cut down to its plain values, for a change whose answer is too long to show. */
 const plain = (value: unknown) =>
   value && typeof value === "object" && !Array.isArray(value)
@@ -45,14 +66,39 @@ export function jsonResult(
   fields?: readonly string[],
 ): ToolResult {
   if (answer.kind === "empty") return text(`${operation.id}: done.`);
-  const whole = answer.value as { items?: unknown };
-  const value = !fields?.length
+  const whole = answer.value as { items?: unknown; attribution?: unknown } | null;
+  const named = operation.lines.filter((l) => fields?.some((f) => f === l || f.startsWith(`${l}.`)));
+  const wanted = fields?.length
+    ? [
+        ...fields,
+        // What a line is, a road or a guess, is said beside it.
+        ...named.map((l) => l.split(".").slice(0, -1).join(".")).filter(Boolean),
+        // The map's makers are to be credited wherever their route is shown.
+        ...(whole?.attribution ? ["attribution"] : []),
+      ]
+    : undefined;
+  let value: unknown = !wanted?.length
     ? whole
     : operation.listed
-      ? { ...whole, items: pick(whole.items, fields) }
-      : pick(whole, fields);
+      ? { ...whole, items: pick(whole?.items, wanted) }
+      : pick(whole, wanted);
+  const inRecord = (line: string) => [...(operation.listed ? ["items"] : []), ...line.split(".")];
+  for (const line of operation.lines)
+    if (!named.includes(line)) value = at(value, inRecord(line), () => undefined);
   const said = JSON.stringify(value);
   if (said.length <= MAX_CHARS) return text(said);
+  // There is no asking for less of a line, so a long one is given with fewer points.
+  for (let nth = 2; named.length && nth <= 1024; nth *= 2) {
+    const less = JSON.stringify(named.reduce((v, l) => at(v, inRecord(l), thinned(nth)), value));
+    if (less.length <= MAX_CHARS)
+      return {
+        content: [
+          ...text(less).content,
+          ...text(`The lines were too long to show whole: they have one point in ${nth}, and cut corners.`)
+            .content,
+        ],
+      };
+  }
   // A change happened whatever its answer's size, and must not look as if it hadn't.
   if (operation.risk !== "read")
     return text(

@@ -40,6 +40,8 @@ export interface Operation {
   answer: "json" | "file" | "empty";
   /** The names in the answer, or in each item of a list. */
   answerFields: string[];
+  /** Where a record holds a line to draw on a map, such as `legs.ahead`: thousands of numbers. */
+  lines: string[];
   paged: boolean;
   /** The answer holds its records under `items`. */
   listed: boolean;
@@ -92,12 +94,26 @@ function inline(schema: Schema, all: Record<string, Schema>, within: string[] = 
 const isObject = (schema: Schema | undefined): schema is Schema & { properties: Record<string, Schema> } =>
   schema?.properties !== undefined && (schema.type === "object" || schema.type === undefined);
 
+/** The GeoJSON lines in a record, by the names that lead to them. */
+function linesIn(schema: Schema, path: string[] = []): string[] {
+  const parts = [schema, ...((schema.allOf ?? schema.anyOf ?? []) as Schema[])];
+  if (parts.some((p) => p.properties?.coordinates && p.properties.type?.enum?.includes("LineString")))
+    return [path.join(".")];
+  return parts.flatMap((p) => [
+    ...(p.items ? linesIn(p.items, path) : []),
+    ...Object.entries(p.properties ?? {}).flatMap(([name, inner]) => linesIn(inner, [...path, name])),
+  ]);
+}
+
 /** What an answer holds: a list's items, or the record itself. */
-function answerOf(schema: Schema | undefined): { fields: string[]; paged: boolean; listed: boolean } {
-  if (!schema) return { fields: [], paged: false, listed: false };
+function answerOf(
+  schema: Schema | undefined,
+): Pick<Operation, "lines" | "paged" | "listed"> & { fields: string[] } {
+  if (!schema) return { fields: [], lines: [], paged: false, listed: false };
   const items = schema.properties?.items?.items;
   return {
     fields: Object.keys((items ?? schema).properties ?? {}),
+    lines: linesIn(items ?? schema),
     paged: schema.properties?.nextCursor !== undefined,
     listed: items !== undefined,
   };
@@ -158,7 +174,7 @@ function compile(
 
   const answerTypes = Object.keys(success?.content ?? {});
   const json = success?.content?.["application/json"]?.schema;
-  const { fields, paged, listed } = answerOf(json && inline(json, all));
+  const { fields, lines, paged, listed } = answerOf(json && inline(json, all));
   const description = raw.description ?? "";
   const operation: Operation = {
     id,
@@ -179,6 +195,7 @@ function compile(
     // A read that names no JSON is a file, whether or not its type is written down.
     answer: json ? "json" : answerTypes.length || method === "get" ? "file" : "empty",
     answerFields: fields,
+    lines,
     paged,
     listed,
     repeatable: named("header").some((p) => p.name.toLowerCase() === "idempotency-key"),

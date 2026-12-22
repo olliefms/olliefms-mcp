@@ -211,6 +211,15 @@ describe("a day's work", () => {
     expect(trip.failed, trip.text).toBe(false);
     const sent = await use(owner, "trips_dispatch", { id: trip.json().id });
     expect(sent.failed, sent.text).toBe(false);
+    // This server has no routing service, so its lines are straight.
+    const routeOf = async (operation: string, input: object) =>
+      (await use(owner, "read_data", { operation, input })).json();
+    const route = await routeOf("trips.route", { id: trip.json().id });
+    expect(route).toMatchObject({ status: "off", attribution: null });
+    expect(route.legs.at(-1)).toMatchObject({ kind: "straight", loaded: true });
+    expect(route.legs.at(-1)).not.toHaveProperty("ahead");
+    const drawn = await routeOf("loads.route", { id: loadId, fields: ["legs.ahead"] });
+    expect(drawn.legs[0].ahead).toMatchObject({ type: "LineString" });
     const found = await use(owner, "loads_list", { q: "RC-1", fields: ["loadNumber", "customer.name"] });
     expect(found.json().items.at(-1)).toEqual({
       id: loadId,

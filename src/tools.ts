@@ -124,8 +124,14 @@ function schemaOf(operation: Operation, files: FileAccess) {
   return schema;
 }
 
+/** What this server does differently with an answer that holds lines for a map. */
+const aboutLines = ({ lines }: Operation) =>
+  lines.length
+    ? `The lines themselves are long lists of coordinates and are left out; to draw them, name them in "fields" (${lines.join(", ")}) beside the others you need. When attribution isn't null, show it with what you tell of the route.`
+    : "";
+
 const describe = (operation: Operation) =>
-  [operation.summary, operation.description]
+  [operation.summary, operation.description, aboutLines(operation)]
     .filter((part, i, all) => part && all.indexOf(part) === i)
     .join("\n\n");
 

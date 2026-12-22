@@ -70,6 +70,71 @@ it("finds the fields it offers in every answer", () => {
   }
 });
 
+describe("a route", () => {
+  const line = (points: number) => ({
+    type: "LineString",
+    coordinates: Array.from({ length: points }, (_, i) => [-90 - i / 1e5, 35.12345]),
+  });
+  const leg = { stopId: "s1", miles: 212.4, driven: line(2_000), ahead: line(2_000) };
+  const value = { status: "ready", attribution: "© OpenStreetMap", truck: null, legs: [leg, leg] };
+  const said = (fields?: string[], whole: unknown = value) =>
+    jsonResult(operation("trips.route"), { kind: "json", value: whole }, fields).content.map((c) =>
+      c.type === "text" ? c.text : "",
+    );
+
+  it("comes without its lines unless they are asked for by name", () => {
+    const short = { stopId: "s1", miles: 212.4 };
+    expect(operation("loads.route").lines).toEqual(["legs.driven", "legs.ahead"]);
+    expect(JSON.parse(said()[0] as string)).toEqual({ ...value, legs: [short, short] });
+    expect(JSON.parse(said(["legs"])[0] as string).legs).toEqual([short, short]);
+    const few = { ...value, legs: [{ ...leg, driven: null, ahead: line(3) }] };
+    expect(JSON.parse(said(["legs.driven", "legs.ahead"], few)[0] as string).legs).toEqual([
+      { stopId: "s1", miles: 212.4, driven: null, ahead: line(3) },
+    ]);
+  });
+
+  it("says beside a line whether it is a road or a guess", () => {
+    const guess = { ...leg, kind: "straight", issue: "no_route", ahead: line(2) };
+    const [one] = JSON.parse(said(["legs.ahead"], { ...value, legs: [guess] })[0] as string).legs;
+    expect(one).toEqual({ stopId: "s1", miles: 212.4, kind: "straight", issue: "no_route", ahead: line(2) });
+  });
+
+  it("changes nothing for an answer without lines", () => {
+    const plain = { kind: "json", value: { id: "1", legs: [{ ahead: line(2) }] } } as const;
+    const [content] = jsonResult(operation("trips.get"), plain).content;
+    expect(content).toMatchObject({ text: JSON.stringify(plain.value) });
+    const nothing = jsonResult(operation("trips.get"), { kind: "json", value: null }, ["status"]);
+    expect(nothing.content).toEqual([{ type: "text", text: "null" }]);
+  });
+
+  it("always comes with its credit", () => {
+    expect(JSON.parse(said(["status"])[0] as string)).toEqual({
+      status: "ready",
+      attribution: "© OpenStreetMap",
+    });
+    expect(JSON.parse(said(["status"], { ...value, attribution: null })[0] as string)).toEqual({
+      status: "ready",
+    });
+  });
+
+  it("gives long lines with fewer points, from end to end, and says so", () => {
+    const [lines = "", note] = said(["legs.driven", "legs.ahead"]);
+    expect(lines.length).toBeLessThanOrEqual(60_000);
+    const { coordinates } = JSON.parse(lines).legs[1].ahead;
+    expect([coordinates[0], coordinates.at(-1)]).toEqual([
+      line(2_000).coordinates[0],
+      line(2_000).coordinates[1_999],
+    ]);
+    expect(note).toContain("one point in 4");
+  });
+
+  it("says how to get the lines", () => {
+    const { fetch } = fakeFetch({});
+    expect(box(fetch).explainOperation(operation("trips.route"))).toContain("legs.driven, legs.ahead");
+    expect(box(fetch).explainOperation(operation("trips.get"))).not.toContain("coordinates and are left out");
+  });
+});
+
 it("isn't slowed by an endless name", async () => {
   const { fetch } = fakeFetch({});
   const started = performance.now();
