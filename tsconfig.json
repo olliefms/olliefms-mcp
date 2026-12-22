@@ -13,5 +13,5 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["src", "test", "integration"]
+  "include": ["src", "views", "test", "integration"]
 }

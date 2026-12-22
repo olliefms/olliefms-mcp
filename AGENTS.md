@@ -28,6 +28,7 @@ with the caller's own token.
 | `src/identity.ts` | Whose token it is |
 | `src/api.ts` | One call: inputs, idempotency, retries, refusals in words |
 | `src/tools.ts`, `results.ts` | The tools an agent sees |
+| `src/views.ts`, `views/` | Pages shown in the conversation (MCP Apps), built into `dist/view.html` |
 | `src/files.ts` | Upload and download links |
 | `src/events.ts` | The events extension: record changes and notifications |
 | `src/skills.ts`, `skills/` | The skills extension, with prompts and a tool for programs without it |
@@ -40,6 +41,8 @@ with the caller's own token.
   the tests, read the snapshot's changes, and check that the skills still name operations that exist.
 - A skill says what order things go in and what goes wrong. The rules themselves are in the server's guide
   (`read_guide`): don't copy them. `metadata.needs` lists the operations it can't be done without.
+- A page in `views/` sets everything as text, never as HTML, and loads nothing: programs block it. `VIEW_PICTURES=<folder>
+  npm run test:integration` leaves a picture of each.
 - Biome must not format Markdown: it breaks the skills' front matter.
 - A new or changed setting goes in `docs/setup.md` in the same pull request.
 - The SDK is packaged in `vendor/` until it is on npm: `npm run sdk:update`.

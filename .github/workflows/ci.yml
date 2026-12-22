@@ -58,6 +58,7 @@ jobs:
           cat server.log; exit 1
       - name: The operations tested against are the server's own
         run: diff <(jq -S .paths server/openapi.json) <(jq -S .paths test/openapi.json)
+      - run: npx playwright install --with-deps --only-shell chromium
       - run: npm run test:integration
       - run: cat server.log
         if: failure()
@@ -72,4 +73,5 @@ jobs:
           docker run -d --name mcp -p 3100:3100 --read-only --cap-drop ALL \
             -e OLLIE_URL=http://localhost:3000 olliefms-mcp:ci
           for _ in $(seq 20); do curl -sf localhost:3100/mcp/health && break; sleep 1; done
+          docker exec mcp test -s dist/view.html
           curl -sf localhost:3100/mcp/server-card | grep -q http://localhost:3000/mcp || { docker logs mcp; exit 1; }

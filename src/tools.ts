@@ -44,6 +44,8 @@ export interface FileAccess {
     input: Record<string, unknown>,
     answer: Answer & { kind: "file" },
   ): Promise<ToolResult>;
+  /** Where the person can add a document's pages themselves, if there is such a place. */
+  link?(operation: Operation, input: Record<string, unknown>): { url: string; until: string };
   /** The pages of a document to add, or what the person has to do instead. */
   take(
     operation: Operation,
@@ -66,13 +68,13 @@ const SHOWN_IMAGES = new Set(["image/jpeg", "image/png", "image/webp"]);
 
 export const toolName = (id: string) => id.replaceAll(".", "_");
 
-const ANNOTATIONS = {
+export const ANNOTATIONS = {
   read: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
   change: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
   lasting: { readOnlyHint: false, destructiveHint: true, openWorldHint: true },
 } as const satisfies Record<Risk, object>;
 
-const RUNNERS: Record<Risk, string> = {
+export const RUNNERS: Record<Risk, string> = {
   read: "read_data",
   change: "make_change",
   lasting: "make_lasting_change",
@@ -179,11 +181,34 @@ export class Toolbox {
     return `There is no operation called ${name.slice(0, NAME_MAX)}.${close.length ? ` Did you mean ${close.join(", ")}?` : ""} find_operations searches them.`;
   }
 
+  /** What is wrong with an operation's input, if anything. */
+  async check(operation: Operation, given: Record<string, unknown>): Promise<ToolResult | null> {
+    const checked = await schemaOf(operation, this.context.files)["~standard"].validate(given);
+    return checked.issues ? failure(this.explain(operation, given, checked.issues)) : null;
+  }
+
+  uploadLink(operation: Operation, input: Record<string, unknown>) {
+    return this.context.files.link?.(operation, input);
+  }
+
   async run(operation: Operation, given: Record<string, unknown>, signal?: AbortSignal): Promise<ToolResult> {
+    const answer = await this.answer(operation, given, signal);
+    if ("content" in answer) return answer;
+    const { [EXTRA.fields]: fields, [EXTRA.key]: _, [EXTRA.files]: __, ...input } = given;
+    if (answer.kind === "file") return this.show(operation, input, answer);
+    return jsonResult(operation, answer, fields as string[] | undefined);
+  }
+
+  /** The server's own answer, or what to tell the agent in its place. */
+  async answer(
+    operation: Operation,
+    given: Record<string, unknown>,
+    signal?: AbortSignal,
+  ): Promise<Answer | ToolResult> {
     const { api, caller, files } = this.context;
-    const checked = await schemaOf(operation, files)["~standard"].validate(given);
-    if (checked.issues) return failure(this.explain(operation, given, checked.issues));
-    const { [EXTRA.fields]: fields, [EXTRA.key]: key, [EXTRA.files]: attached, ...input } = given;
+    const wrong = await this.check(operation, given);
+    if (wrong) return wrong;
+    const { [EXTRA.fields]: _, [EXTRA.key]: key, [EXTRA.files]: attached, ...input } = given;
     try {
       let uploads: Upload[] | undefined;
       if (operation.body === "multipart") {
@@ -191,13 +216,11 @@ export class Toolbox {
         if (!Array.isArray(taken)) return taken;
         uploads = taken;
       }
-      const answer = await api.call(operation, input, caller.token, {
+      return await api.call(operation, input, caller.token, {
         signal,
         key: key as string | undefined,
         files: uploads,
       });
-      if (answer.kind === "file") return await this.show(operation, input, answer);
-      return jsonResult(operation, answer, fields as string[] | undefined);
     } catch (error) {
       if (error instanceof RefusedError || error instanceof NoAnswerError || error instanceof TypeError)
         return failure(error.message);
@@ -293,6 +316,7 @@ export function instructions({ caller, all }: ToolContext, skills: boolean): str
       : "Common operations are tools of their own. For anything else (billing, pay, maintenance, compliance, fuel tax, accounting, settings), find_operations, then describe_operation, then read_data, make_change or make_lasting_change. read_guide explains an area's rules.",
     "Before something that reaches people outside, moves money or can't be undone, say what will happen and wait for a yes.",
     "Times are UTC unless a field says otherwise; show them in the place's own time zone. Look records up rather than guess an id.",
+    "When the person would rather look than read, use the show_ tools you have.",
     skills
       ? "Skills describe how common jobs are done here. If your program doesn't load them, get_skill does."
       : "",

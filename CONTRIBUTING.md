@@ -25,7 +25,8 @@ npm run lint && npm run typecheck && npm test
 ```
 
 The integration tests start a server from its source, with an empty Postgres database that has pgvector, and
-connect to it with the official MCP client. They use ports 3000, 3001, 3100 and 3190.
+connect to it with the official MCP client. They open the views in a browser: `npx playwright install chromium`
+gets it once. They use ports 3000, 3001, 3100 and 3190.
 
 ```sh
 SERVER_DIR=../olliefms-server DATABASE_URL=postgres://… ./integration/server.sh    # leave it running

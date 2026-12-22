@@ -10,6 +10,8 @@ account can do in the app, nothing more, and what it does is recorded as yours.
   dispatching a trip, check calls, invoicing, collections, driver pay, month end, IFTA, maintenance.
 - **Events.** An agent can be told when something happens, such as a truck running late or a document arriving,
   instead of asking over and over.
+- **Views.** In programs that show [MCP Apps](https://modelcontextprotocol.io/extensions/apps/overview), a table or a trip
+  appears in the conversation, and there is a place to hand over a paper.
 - **Files.** Photos and papers go in and out, in the conversation or by a short-lived link.
 - **Safe to approve.** Reading, changing, and what can't be taken back are separate tools, so your program can ask
   you about the last kind and let the first run. Passwords and secrets stay out of conversations.

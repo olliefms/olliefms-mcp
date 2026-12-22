@@ -64,3 +64,11 @@ it("adds a document from a file on the computer, and nothing that isn't one", as
   expect(refused.failed).toBe(true);
   expect(refused.text).toContain("is not a PDF");
 });
+
+it("takes pages as large as a page in the conversation may send", async () => {
+  const base64 = Buffer.alloc(14 * 1024 * 1024, 1).toString("base64");
+  const input = { type: "photo", files: [{ name: "big", base64 }] };
+  const sent = await use(client, "make_change", { operation: "documents.create", input });
+  expect(sent.text).toContain("unsupported-media-type");
+  expect((await use(client, "loads_list")).failed).toBe(false);
+});

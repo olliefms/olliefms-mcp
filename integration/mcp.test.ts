@@ -156,7 +156,7 @@ describe("privileges", () => {
     }
     // What a new installation can't answer yet, and what isn't an agent's to ask.
     const expected =
-      /^There is no operation|not available here|may not use|\(404 not-found\)|\(409 books-not-open\)|^positions\.list was/;
+      /^There is no operation|^The answer is \d+ characters|not available here|may not use|\(404 not-found\)|\(409 books-not-open\)|^positions\.list was/;
     expect(failures.filter((f) => !expected.test(f))).toEqual([]);
     expect(failures.length).toBeLessThan(ids.length / 3);
   });
