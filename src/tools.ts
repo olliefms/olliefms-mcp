@@ -316,7 +316,7 @@ export function instructions({ caller, all }: ToolContext, skills: boolean): str
       : "Common operations are tools of their own. For anything else (billing, pay, maintenance, compliance, fuel tax, accounting, settings), find_operations, then describe_operation, then read_data, make_change or make_lasting_change. read_guide explains an area's rules.",
     "Before something that reaches people outside, moves money or can't be undone, say what will happen and wait for a yes.",
     "Times are UTC unless a field says otherwise; show them in the place's own time zone. Look records up rather than guess an id.",
-    "When the person would rather look than read, show_records and show_trip show them a table or a trip, and add_document lets them hand over a file.",
+    "When the person would rather look than read, use the show_ tools you have.",
     skills
       ? "Skills describe how common jobs are done here. If your program doesn't load them, get_skill does."
       : "",

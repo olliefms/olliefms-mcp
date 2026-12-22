@@ -3,7 +3,7 @@ import { chmod, mkdir, mkdtemp, readFile, rename, rm, stat, writeFile } from "no
 import { createServer } from "node:http";
 import { homedir, tmpdir } from "node:os";
 import { basename, dirname, extname, join } from "node:path";
-import { serveStdio } from "@modelcontextprotocol/server/stdio";
+import { StdioServerTransport, serveStdio } from "@modelcontextprotocol/server/stdio";
 import {
   clientCredentials,
   completeAuthorization,
@@ -177,11 +177,12 @@ const localFiles: FileAccess = {
           return failure(`Nothing was added: ${path} can't be read (${(error as Error).message}).`);
         }
         pages.push({ name: name ?? basename(path), type, bytes: new Blob([new Uint8Array(bytes)]) });
-      } else
+      } else if (!base64) return failure("Nothing was added: one of the files is empty.");
+      else
         pages.push({
           name: name ?? "page",
           type: "",
-          bytes: new Blob([Buffer.from(base64 ?? "", "base64")]),
+          bytes: new Blob([Buffer.from(base64, "base64")]),
         });
     }
     return pages;
@@ -214,6 +215,10 @@ export async function runStdio(config: Config, account: Account, shelf: SkillShe
         shelf,
         events,
       ),
-    { onerror: (error) => console.error(`mcp: ${error.message}`) },
+    {
+      // Room for a document's pages, which come as base64.
+      transport: new StdioServerTransport(process.stdin, process.stdout, { maxBufferSize: 25 * 1024 * 1024 }),
+      onerror: (error) => console.error(`mcp: ${error.message}`),
+    },
   );
 }

@@ -20,7 +20,7 @@ const style = await readFile(new URL("views/view.css", root), "utf8");
 const html = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>OllieFMS</title><style>${style}</style></head>
-<body><main id="view" aria-live="polite"></main><script>${script}</script></body></html>
+<body><main id="view"><p role="status">Loading…</p></main><script>${script}</script></body></html>
 `;
 await mkdir(new URL("dist/", root), { recursive: true });
 await writeFile(new URL("dist/view.html", root), html);

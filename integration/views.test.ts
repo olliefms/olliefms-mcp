@@ -1,5 +1,5 @@
 // The pages shown in a conversation, in a real browser, against a real OllieFMS.
-import type { Client } from "@modelcontextprotocol/client";
+import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import type { OllieClient } from "@olliefms/sdk";
 import { build } from "esbuild";
 import { type Browser, chromium, type FrameLocator, type Page } from "playwright";
@@ -13,6 +13,7 @@ const NASTY = `<img src=x onerror="document.title='owned'"> ${run}`;
 const PICTURES = process.env.VIEW_PICTURES;
 
 let world: Awaited<ReturnType<typeof startWorld>>;
+let token: string;
 let ollie: OllieClient;
 let owner: Client;
 let browser: Browser;
@@ -23,7 +24,7 @@ const complaints: string[] = [];
 
 beforeAll(async () => {
   world = await startWorld();
-  const token = await signIn("owner", "mcp-integration-owner");
+  token = await signIn("owner", "mcp-integration-owner");
   ollie = api(token);
   owner = await connect(token);
   const [read] = (await owner.readResource({ uri: VIEW_URI })).contents;
@@ -101,8 +102,14 @@ it("shows a list to page, sort and select from", async () => {
   await view.getByText("1 selected. Your assistant can see which.").waitFor();
   await expect.poll(() => JSON.stringify(told.at(-1))).toContain(`A ${run}`);
   await picture("records");
-  await view.getByRole("button", { name: "Refresh" }).click();
-  await view.locator("tbody tr").nth(2).waitFor({ state: "detached" });
+  // Drawn again, it keeps what was selected, sorted and opened, and the keyboard's place.
+  await ollie.customers.create({ name: `C ${run}` });
+  const refresh = view.getByRole("button", { name: "Refresh" });
+  await refresh.press("Enter");
+  await expect.poll(names).toHaveLength(4);
+  expect((await names())[0]).toBe(`C ${run}`);
+  expect(await view.getByRole("checkbox", { name: `Select A ${run}` }).isChecked()).toBe(true);
+  expect(await refresh.evaluate((b) => b === document.activeElement)).toBe(true);
   expect(await view.locator("img").count()).toBe(0);
 });
 
@@ -121,6 +128,7 @@ it("says what a table can't show", async () => {
 });
 
 let loadId: string;
+let loadNumber: string;
 it("shows a trip with its stops, in each stop's own time", async () => {
   const customer = await ollie.customers.create({ name: `Trip ${run}` });
   const facility = (name: string, city: string, state: string, timezone: string) =>
@@ -145,7 +153,7 @@ it("shows a trip with its stops, in each stop's own time", async () => {
     customerId: customer.id,
     stops: [stop("pickup", from.id, "2027-01-04T08:00"), stop("delivery", to.id, "2027-01-05T15:00")],
   });
-  loadId = load.id;
+  ({ id: loadId, loadNumber } = load);
   const trip = await ollie.trips.create({
     truckId: truck.id,
     driverId: driver.id,
@@ -154,8 +162,8 @@ it("shows a trip with its stops, in each stop's own time", async () => {
   await ollie.trips.dispatch(trip.id);
   const view = await open("show_trip", { id: trip.id }, "dark");
   await view.getByRole("heading", { name: `Trip ${trip.tripNumber}` }).waitFor();
-  await view.getByText("Appointment Jan 4, 8:00 AM").waitFor();
-  await view.getByText("Appointment Jan 5, 3:00 PM").waitFor();
+  await view.getByText("Appointment Jan 4, 2027, 8:00 AM CST").waitFor();
+  await view.getByText("Appointment Jan 5, 2027, 3:00 PM MST").waitFor();
   await view.getByText("Denver, CO").waitFor();
   await ollie.checkCalls.create(trip.id, { status: "en_route", location: "Near Little Rock" });
   await view.getByRole("button", { name: "Refresh" }).click();
@@ -166,10 +174,14 @@ it("shows a trip with its stops, in each stop's own time", async () => {
 it("takes a document from the person and files it", async () => {
   const input = { type: "bol", links: [{ kind: "load", id: loadId }] };
   const view = await open("add_document", { input });
+  await view.getByText(`For load ${loadNumber}`).waitFor();
   await view.getByRole("button", { name: "Upload", exact: true }).click();
   await view.getByText("Choose a file first.").waitFor();
   await picture("document");
   const files = view.locator("input[type=file]");
+  await files.setInputFiles({ name: "scan.pdf", mimeType: "application/pdf", buffer: Buffer.alloc(0) });
+  await view.getByRole("button", { name: "Upload", exact: true }).click();
+  await view.getByText("scan.pdf is empty. Nothing was added.").waitFor();
   await files.setInputFiles({ name: "notes.txt", mimeType: "text/plain", buffer: Buffer.from("hello") });
   await view.getByRole("button", { name: "Upload", exact: true }).click();
   await view.getByText(/unsupported-media-type/).waitFor();
@@ -189,6 +201,30 @@ it("takes a document from the person and files it", async () => {
   const link = await open("add_document", { input });
   await link.getByRole("button", { name: "Open the upload page" }).click();
   await expect.poll(() => String(told.at(-1)?.what)).toContain(`${PUBLIC}/mcp/files/`);
+});
+
+it("doesn't let an agent have a paper shown to drivers on the person's click", async () => {
+  const input = { type: "policy", audience: [{ kind: "allDrivers" }] };
+  const asked = await owner.callTool({ name: "add_document", arguments: { input } });
+  expect(asked.isError).toBe(true);
+});
+
+it("tells an agent whose program shows no pages to use words", async () => {
+  // This client says what it can do with every request, and shows no pages.
+  const plain = new Client(
+    { name: "terminal", version: "1" },
+    { versionNegotiation: { mode: "auto" }, capabilities: {} },
+  );
+  await plain.connect(
+    new StreamableHTTPClientTransport(new URL(`${PUBLIC}/mcp`), {
+      requestInit: { headers: { authorization: `Bearer ${token}` } },
+    }),
+  );
+  const args = { title: "Trucks", operation: "trucks.list", columns: ["unitNumber"] };
+  const answer = await plain.callTool({ name: "show_records", arguments: args });
+  expect(answer.structuredContent).toBeUndefined();
+  expect(JSON.stringify(answer.content)).toContain("the person sees nothing yet");
+  await plain.close();
 });
 
 it("ran without a complaint", () => {

@@ -26,7 +26,10 @@ export function at(record: unknown, column: string): unknown {
   return value;
 }
 
-const MONEY = /(amount|total|balance|revenue|price|cost|paid|pay|fee|surcharge|due)$/i;
+const MONEY =
+  /(amount|amountAdjusted|total|balance|revenue|price|cost|paid|pay|fee|surcharge|due|creditLimit|creditExposure|credit|debit|unapplied|cargoValue|earnings|deductions)$/i;
+/** A number that names something or places it, and isn't counted. */
+const EXACT = /(year|lat|lng)$/i;
 const DATE = /^\d{4}-\d\d-\d\d$/;
 const TIME = /^\d{4}-\d\d-\d\dT\d\d:\d\d(:\d\d(\.\d+)?)?(Z|[+-]\d\d:\d\d)?$/;
 
@@ -37,18 +40,20 @@ export interface Place {
 
 /**
  * A time given with an offset is local to its place, and is read as it stands: moving a dock appointment into the
- * reader's zone makes someone late. One in UTC goes to the reader's zone, which is named.
+ * reader's zone makes someone late. One in UTC goes to the reader's zone, which is named. `zone` is the place's own, to name that too.
  */
-export function when(value: string, { locale, timeZone }: Place = {}): string {
+export function when(value: string, { locale, timeZone }: Place = {}, zone?: string): string {
   if (DATE.test(value))
     return new Date(`${value}T00:00Z`).toLocaleDateString(locale, { dateStyle: "medium", timeZone: "UTC" });
-  const local = !value.endsWith("Z");
+  const local = !zone && !value.endsWith("Z");
   return new Date(local ? `${value.slice(0, 16)}Z` : value).toLocaleString(locale, {
+    // Left out while it is this year's, as people do.
+    ...(value.startsWith(String(new Date().getFullYear())) ? {} : { year: "numeric" }),
     month: "short",
     day: "numeric",
     hour: "numeric",
     minute: "2-digit",
-    timeZone: local ? "UTC" : timeZone,
+    timeZone: local ? "UTC" : (zone ?? timeZone),
     ...(local ? {} : { timeZoneName: "short" }),
   });
 }
@@ -64,10 +69,12 @@ export function show(value: unknown, column: string, place: Place = {}): string 
   if (value === null || value === undefined || value === "") return "";
   if (typeof value === "boolean") return value ? "Yes" : "No";
   if (typeof value === "number")
-    return value.toLocaleString(
-      place.locale,
-      MONEY.test(column) ? { minimumFractionDigits: 2, maximumFractionDigits: 2 } : {},
-    );
+    return EXACT.test(column)
+      ? String(value)
+      : value.toLocaleString(place.locale, {
+          minimumFractionDigits: MONEY.test(column) ? 2 : 0,
+          maximumFractionDigits: 6,
+        });
   if (Array.isArray(value))
     return value
       .map((item) => show(item, column, place))
@@ -81,11 +88,12 @@ export function show(value: unknown, column: string, place: Place = {}): string 
     : text;
 }
 
-/** Orders two values as a person expects: numbers by size, text by letter, nothing last. */
-export function compare(a: unknown, b: unknown): number {
+/** Orders two values as a person expects: numbers by size, text by letter, nothing last whichever way. */
+export function compare(a: unknown, b: unknown, down = false): number {
   const empty = (v: unknown) => v === null || v === undefined || v === "";
   if (empty(a) || empty(b)) return Number(empty(a)) - Number(empty(b));
-  if (typeof a === "number" && typeof b === "number") return a - b;
+  const way = down ? -1 : 1;
+  if (typeof a === "number" && typeof b === "number") return (a - b) * way;
   const key = (v: unknown) => (typeof v === "object" ? show(v, "") : String(v));
-  return key(a).localeCompare(key(b), undefined, { numeric: true });
+  return key(a).localeCompare(key(b), undefined, { numeric: true }) * way;
 }

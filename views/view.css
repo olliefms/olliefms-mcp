@@ -172,12 +172,20 @@ input[type="file"] {
   font: inherit;
   max-width: 100%;
 }
-button:disabled {
+button[aria-disabled="true"] {
   opacity: 0.55;
   cursor: default;
 }
+.unseen {
+  position: absolute;
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
 @media (pointer: coarse) {
   button,
+  table button,
   input[type="file"] {
     min-height: 44px;
   }

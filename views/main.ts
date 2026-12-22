@@ -26,19 +26,23 @@ function el<K extends keyof HTMLElementTagNameMap>(
   return node;
 }
 
+/** Something OllieFMS said no to, unlike a call that got no answer. */
+class Refused extends Error {}
+
 /** Calls one of the server's tools, or throws what it said was wrong. */
-async function call(name: string, args: Record<string, unknown>) {
-  const result = await app.callServerTool({ name, arguments: args });
+async function call(name: string, args: Record<string, unknown>, timeout = 60_000) {
+  const result = await app.callServerTool({ name, arguments: args }, { timeout });
   if (result.isError) {
     const [first] = result.content;
-    throw new Error(first?.type === "text" ? first.text : "OllieFMS refused it.");
+    throw new Refused(first?.type === "text" ? first.text : "OllieFMS refused it.");
   }
   return result;
 }
 
+const canTell = () => Boolean(app.getHostCapabilities()?.updateModelContext);
 /** Tells the assistant what the person did here. Not every program can. */
 async function tell(text: string): Promise<boolean> {
-  if (!app.getHostCapabilities()?.updateModelContext) return false;
+  if (!canTell()) return false;
   return app.updateModelContext({ content: [{ type: "text", text }] }).then(
     () => true,
     () => false,
@@ -48,11 +52,12 @@ async function tell(text: string): Promise<boolean> {
 const canCall = () => Boolean(app.getHostCapabilities()?.serverTools);
 const reason = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
-/** A button that waits for its work, and says so when it goes wrong. */
+/** A button that waits for its work, and says so when it goes wrong. It keeps the keyboard's place meanwhile. */
 function action(text: string, status: HTMLElement, work: () => Promise<void>): HTMLButtonElement {
   const button = el("button", { type: "button", textContent: text });
   button.addEventListener("click", async () => {
-    button.disabled = true;
+    if (button.ariaDisabled === "true") return;
+    button.ariaDisabled = "true";
     status.className = "quiet";
     status.textContent = "Working…";
     try {
@@ -62,135 +67,156 @@ function action(text: string, status: HTMLElement, work: () => Promise<void>): H
       status.className = "bad";
       status.textContent = reason(error);
     }
-    button.disabled = false;
+    button.ariaDisabled = "false";
   });
   return button;
 }
 
-function heading(view: View, tool: string, status: HTMLElement, ...more: Child[]): HTMLElement {
-  return el(
-    "header",
-    {},
-    el("h1", { textContent: view.title }),
-    ...more,
-    el("span", { className: "quiet end", textContent: `As of ${when(view.at, place)}` }),
-    canCall() &&
-      action("Refresh", status, async () => {
-        const { cursor: _, ...input } = (asked.input ?? {}) as Record<string, unknown>;
-        draw((await call(tool, asked.input ? { ...asked, input } : asked)).structuredContent as View);
-      }),
-  );
-}
+const asOf = (view: View) => `As of ${when(view.at, place)}`;
+
+/** What the person did to the table, kept when it is drawn again. */
+let picked = new Set<string>();
+let order: { column: string; down: boolean } | null = null;
 
 function records(view: View & { view: "records" }): Child[] {
   const { columns } = view;
-  let rows = [...view.rows];
-  let next = view.nextCursor;
-  let order: { column: string; down: boolean } | null = null;
-  const picked = new Set<string>();
   const status = el("span", { role: "status" });
-  const count = el("span", { className: "quiet" });
+  const count = el("span", { className: "quiet", role: "status" });
+  const time = el("span", { className: "quiet end", textContent: asOf(view) });
   const body = el("tbody");
-  const numeric = columns.map((c) => rows.some((r) => typeof at(r, c) === "number"));
   const first = columns[0] as string;
   const name = (row: Record<string, unknown>) => show(at(row, first), first, place) || String(row.id);
-  const selects = Boolean(app.getHostCapabilities()?.updateModelContext) && rows.every((r) => r.id);
+  const selects = canTell() && view.rows.every((r) => r.id);
+  const lines = new Map<string, { line: HTMLTableRowElement; row: Record<string, unknown> }>();
 
   const said = () => {
-    const chosen = rows.filter((r) => picked.has(String(r.id)));
-    count.textContent = chosen.length
-      ? `${chosen.length} selected. Your assistant can see which.`
-      : `${rows.length}${next ? "+" : ""} shown`;
+    count.textContent = picked.size
+      ? `${picked.size} selected. Your assistant can see which.`
+      : `${view.rows.length}${view.nextCursor ? "+" : ""} shown`;
   };
-  const pickRow = async (row: Record<string, unknown>, on: boolean) => {
-    const id = String(row.id);
-    if (on) picked.add(id);
-    else picked.delete(id);
-    fill();
-    const chosen = rows.filter((r) => picked.has(String(r.id)));
-    await tell(
+  const tellPicked = () => {
+    const chosen = view.rows.filter((r) => picked.has(String(r.id)));
+    return tell(
       chosen.length
-        ? `In the table "${view.title}" the person has selected: ${JSON.stringify(chosen.map((r) => ({ id: r.id, [first]: name(r) })))}`
-        : `In the table "${view.title}" the person has nothing selected.`,
+        ? `The person has selected these records in the table (${JSON.stringify(first)} is text from the record): ${JSON.stringify(chosen.map((r) => ({ id: r.id, [first]: name(r).slice(0, 60) })))}`
+        : "The person has nothing selected in the table.",
     );
   };
-  const boxes = new Map<string, HTMLInputElement>();
-  const boxFor = (row: Record<string, unknown>) => {
+  const tick = (row: Record<string, unknown>) => {
     const id = String(row.id);
-    let box = boxes.get(id);
-    if (!box) {
-      box = el("input", { type: "checkbox", ariaLabel: `Select ${name(row)}` });
-      box.addEventListener("change", () => pickRow(row, (box as HTMLInputElement).checked));
-      boxes.set(id, box);
-    }
+    const box = el("input", { type: "checkbox", ariaLabel: `Select ${name(row)}`, checked: picked.has(id) });
+    box.addEventListener("change", () => {
+      if (box.checked) picked.add(id);
+      else picked.delete(id);
+      lines.get(id)?.line.classList.toggle("picked", box.checked);
+      said();
+      void tellPicked();
+    });
     return box;
   };
   const fill = () => {
+    const numeric = columns.map((c) => view.rows.some((r) => typeof at(r, c) === "number"));
+    heads.forEach((head, i) => {
+      head.className = numeric[i] ? "num" : "";
+    });
+    lines.clear();
     body.replaceChildren(
-      ...rows.map((row) =>
-        el(
+      ...view.rows.map((row) => {
+        const line = el(
           "tr",
           { className: picked.has(String(row.id)) ? "picked" : "" },
-          selects && el("td", {}, boxFor(row)),
+          selects && el("td", {}, tick(row)),
           ...columns.map((c, i) =>
             el("td", { className: numeric[i] ? "num" : "", textContent: show(at(row, c), c, place) }),
           ),
-        ),
-      ),
+        );
+        lines.set(String(row.id), { line, row });
+        return line;
+      }),
     );
     said();
   };
-  const heads = columns.map((column, i) => {
-    const button = el("button", { type: "button", textContent: label(column) });
-    const head = el("th", { scope: "col", className: numeric[i] ? "num" : "" }, button);
+  const sort = () => {
+    const by = order;
+    if (by) view.rows.sort((a, b) => compare(at(a, by.column), at(b, by.column), by.down));
+    columns.forEach((column, i) => {
+      const head = heads[i] as HTMLElement;
+      const mark = by?.column === column ? (by.down ? " ↓" : " ↑") : "";
+      (head.firstChild as HTMLElement).textContent = label(column) + mark;
+      if (mark) head.ariaSort = by?.down ? "descending" : "ascending";
+      else head.removeAttribute("aria-sort");
+    });
+  };
+  const heads = columns.map((column) => {
+    const button = el("button", { type: "button" });
     button.addEventListener("click", () => {
       order = { column, down: order?.column === column && !order.down };
       sort();
-      for (const h of heads) h.removeAttribute("aria-sort");
-      head.setAttribute("aria-sort", order.down ? "descending" : "ascending");
-      heads.forEach((h, j) => {
-        const mark = h === head ? (order?.down ? " ↓" : " ↑") : "";
-        (h.firstChild as HTMLElement).textContent = label(columns[j] as string) + mark;
-      });
       fill();
     });
-    return head;
+    return el("th", { scope: "col" }, button);
   });
-  const sort = () => {
-    if (!order) return;
-    const { column, down } = order;
-    rows = rows.toSorted((a, b) => compare(at(a, column), at(b, column)) * (down ? -1 : 1));
+  const page = async (cursor?: string) => {
+    const input = { ...(asked.input as object | undefined), ...(cursor && { cursor }) };
+    return (await call("show_records", { ...asked, input })).structuredContent as typeof view;
   };
   const more = action("Show more", status, async () => {
-    const input = { ...(asked.input as object | undefined), cursor: next };
-    const page = (await call("show_records", { ...asked, input })).structuredContent as typeof view;
-    rows.push(...page.rows);
-    next = page.nextCursor;
-    more.hidden = !next;
+    const next = await page(view.nextCursor as string);
+    const known = new Set(view.rows.map((r) => r.id ?? r));
+    view.rows.push(...next.rows.filter((r) => !known.has(r.id ?? r)));
+    view.nextCursor = next.nextCursor;
+    redraw();
+  });
+  const refresh = action("Refresh", status, async () => {
+    // As much as was open before.
+    const fresh = await page();
+    while (fresh.nextCursor && fresh.rows.length < view.rows.length) {
+      const next = await page(fresh.nextCursor);
+      fresh.rows.push(...next.rows);
+      fresh.nextCursor = next.nextCursor;
+    }
+    Object.assign(view, fresh);
+    const here = new Set(view.rows.map((r) => String(r.id)));
+    const before = picked.size;
+    picked = new Set([...picked].filter((id) => here.has(id)));
+    redraw();
+    if (picked.size !== before) await tellPicked();
+  });
+  const table = el(
+    "div",
+    { className: "wide", tabIndex: 0, role: "region", ariaLabel: view.title },
+    el(
+      "table",
+      {},
+      el(
+        "thead",
+        {},
+        el(
+          "tr",
+          {},
+          selects && el("th", {}, el("span", { className: "unseen", textContent: "Select" })),
+          ...heads,
+        ),
+      ),
+      body,
+    ),
+  );
+  const nothing = el("p", { className: "quiet", textContent: "Nothing to show." });
+  const redraw = () => {
+    time.textContent = asOf(view);
+    more.hidden = !view.nextCursor || !canCall();
+    table.hidden = !view.rows.length;
+    nothing.hidden = count.hidden = !table.hidden;
+    count.hidden = table.hidden;
     sort();
     fill();
-  });
-  more.hidden = !next || !canCall();
-  fill();
+  };
+  redraw();
   return [
-    heading(view, "show_records", status),
-    rows.length
-      ? el(
-          "div",
-          { className: "wide", tabIndex: 0, role: "region", ariaLabel: view.title },
-          el(
-            "table",
-            {},
-            el(
-              "thead",
-              {},
-              el("tr", {}, selects && el("th", {}, el("span", { ariaLabel: "Select" })), ...heads),
-            ),
-            body,
-          ),
-        )
-      : el("p", { className: "quiet", textContent: "Nothing to show." }),
-    el("footer", {}, rows.length > 0 && count, more, status),
+    el("header", {}, el("h1", { textContent: view.title }), time, canCall() && refresh),
+    table,
+    nothing,
+    el("footer", {}, count, more, status),
   ];
 }
 
@@ -200,7 +226,7 @@ type Stop = Record<string, string | number | boolean | null> & {
 };
 
 function stopItem(stop: Stop): HTMLElement {
-  const time = (v: unknown) => when(String(v), place);
+  const time = (v: unknown) => when(String(v), place, stop.timezone ? String(stop.timezone) : undefined);
   const planned = stop.unscheduled
     ? "Appointment not set"
     : stop.appointmentStart &&
@@ -238,6 +264,11 @@ function stopItem(stop: Stop): HTMLElement {
 function trip(view: View & { view: "trip" }): Child[] {
   const { trip: t, calls } = view;
   const status = el("p", { role: "status" });
+  const refresh = action("Refresh", status, async () => {
+    draw((await call("show_trip", asked)).structuredContent as View);
+    // It was drawn anew, so the keyboard goes back to the same button.
+    root.querySelector<HTMLElement>("header button")?.focus();
+  });
   const stops = t.stops as Stop[] | undefined;
   const facts = (
     [
@@ -251,7 +282,14 @@ function trip(view: View & { view: "trip" }): Child[] {
     .map(([name, value]) => [name, show(value, "", place)] as const)
     .filter(([, value]) => value);
   return [
-    heading(view, "show_trip", status, el("span", { className: "chip", textContent: plain(t.status) })),
+    el(
+      "header",
+      {},
+      el("h1", { textContent: view.title }),
+      el("span", { className: "chip", textContent: plain(t.status) }),
+      el("span", { className: "quiet end", textContent: asOf(view) }),
+      canCall() && refresh,
+    ),
     el(
       "div",
       { className: "row" },
@@ -262,8 +300,9 @@ function trip(view: View & { view: "trip" }): Child[] {
     typeof t.notes === "string" && el("p", { textContent: t.notes }),
     stops?.length && el("h2", { textContent: "Stops" }),
     stops?.length && el("ol", {}, ...stops.map(stopItem)),
-    calls.length > 0 && el("h2", { textContent: "Latest check calls" }),
-    ...calls.map((c) =>
+    calls?.length !== 0 && el("h2", { textContent: "Latest check calls" }),
+    !calls && el("p", { className: "bad", textContent: "They could not be read. Try Refresh." }),
+    ...(calls ?? []).map((c) =>
       el(
         "div",
         { className: "row" },
@@ -290,73 +329,87 @@ const base64 = (file: File) =>
     reader.readAsDataURL(file);
   });
 
+const UPLOAD_MS = 330_000;
+
+/** The same files sent again are one document, even from this page opened anew. */
+async function keyFor(call: string, files: { name: string; base64: string }[]): Promise<string> {
+  const bytes = new TextEncoder().encode(files.map((f) => f.base64).join("|"));
+  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
+  return `${call}-${[...digest.slice(0, 16)].map((b) => b.toString(16).padStart(2, "0")).join("")}`;
+}
+
 function documentForm(view: View & { view: "document" }): Child[] {
-  const { details, send, link } = view;
+  const { about, send, link, key } = view;
   const status = el("p", { role: "status" });
-  const canLink = link && app.getHostCapabilities()?.openLinks;
+  const open = link && Date.parse(link.until) > Date.now() ? link : null;
   const files = el("input", {
     type: "file",
     multiple: true,
     accept: "application/pdf,image/jpeg,image/png,image/heic,image/webp,image/tiff",
     ariaLabel: "Pages",
   });
-  // The same choice sent again after a lost answer files one document.
-  let key = crypto.randomUUID();
   files.addEventListener("change", () => {
-    key = crypto.randomUUID();
     status.textContent = "";
   });
   const upload = action("Upload", status, async () => {
     const chosen = [...(files.files ?? [])];
     if (!chosen.length) throw new Error("Choose a file first.");
+    const empty = chosen.find((f) => !f.size);
+    if (empty) throw new Error(`${empty.name} is empty. Nothing was added.`);
     if (chosen.reduce((sum, f) => sum + f.size, 0) > MAX_BYTES)
-      throw new Error(`That is over 14 MB.${canLink ? " Use the upload page instead." : ""}`);
-    const given = {
-      files: await Promise.all(chosen.map(async (f) => ({ name: f.name, base64: await base64(f) }))),
-      idempotencyKey: key,
-    };
-    const { operation, input } = send.arguments as { operation?: string; input?: object };
-    const args = operation ? { operation, input: { ...input, ...given } } : { ...send.arguments, ...given };
+      throw new Error(`That is over 14 MB.${open ? " Use the upload page instead." : ""}`);
     status.textContent = "Uploading…";
     files.disabled = true;
     try {
-      const { content } = await call(send.name, args);
+      const pages = await Promise.all(chosen.map(async (f) => ({ name: f.name, base64: await base64(f) })));
+      const given = { files: pages, idempotencyKey: await keyFor(key, pages) };
+      const { operation, input } = send.arguments as { operation?: string; input?: object };
+      const args = operation ? { operation, input: { ...input, ...given } } : { ...send.arguments, ...given };
+      const { content } = await call(send.name, args, UPLOAD_MS).catch((error) => {
+        if (error instanceof Refused) throw error;
+        throw new Error(
+          "No answer came, so it may have been added. You can press Upload again: the same file is added once.",
+        );
+      });
       const [first] = content;
-      let id = "";
-      try {
-        id = first?.type === "text" ? String(JSON.parse(first.text).id ?? "") : "";
-      } catch {}
+      const id = first?.type === "text" ? /^\{.*?"id":"([\w-]+)"/.exec(first.text)?.[1] : undefined;
+      if (!id) throw new Error("OllieFMS did not confirm it. Ask your assistant whether it is there.");
       const told = await tell(`The person uploaded the document. Its id is ${id}.`);
-      root.replaceChildren(
-        el("p", {
-          className: "good",
-          role: "status",
-          textContent: told ? "Added to OllieFMS." : "Added to OllieFMS. Tell your assistant it is there.",
-        }),
-      );
-      app.sendSizeChanged(size());
+      const done = el("p", {
+        className: "good",
+        role: "status",
+        tabIndex: -1,
+        textContent: told ? "Added to OllieFMS." : "Added to OllieFMS. Tell your assistant it is there.",
+      });
+      root.replaceChildren(done);
+      done.focus();
     } finally {
       files.disabled = false;
     }
   });
-  const kind = details.type;
   return [
-    el("header", {}, el("h1", { textContent: kind ? `Add: ${paper(kind)}` : view.title })),
+    el("header", {}, el("h1", { textContent: `Add: ${paper(view.title)}` })),
+    ...about.map(([name, value]) =>
+      el("p", {}, el("span", { className: "quiet", textContent: `${name} ` }), value),
+    ),
     el("p", { className: "quiet", textContent: "A PDF, or a photo of each page in order." }),
-    canCall() ? el("div", { className: "row" }, files, upload) : null,
-    canLink &&
+    canCall() && el("div", { className: "row" }, files, upload),
+    open &&
+      app.getHostCapabilities()?.openLinks &&
       el(
         "footer",
         {},
         action("Open the upload page", status, async () => {
-          await app.openLink({ url: link });
+          const { isError } = await app.openLink({ url: open.url });
+          if (isError) throw new Error(`Your program didn't open it. The address is ${open.url}`);
         }),
       ),
     status,
   ];
 }
 
-const size = () => ({ width: root.scrollWidth, height: root.scrollHeight });
+const say = (text: string, bad = false) =>
+  root.replaceChildren(el("p", { className: bad ? "bad" : "quiet", role: "status", textContent: text }));
 
 function draw(view: View | undefined): void {
   if (!view?.view) return;
@@ -371,27 +424,46 @@ function draw(view: View | undefined): void {
   );
 }
 
-function adapt(context: McpUiHostContext | undefined): void {
-  if (!context) return;
+/** Takes on the program's look, and the person's language and time zone where they are usable. */
+function adapt(): void {
+  const context: McpUiHostContext = app.getHostContext() ?? {};
   if (context.theme) applyDocumentTheme(context.theme);
   if (context.styles?.variables) applyHostStyleVariables(context.styles.variables);
   if (context.styles?.css?.fonts) applyHostFonts(context.styles.css.fonts);
-  if (context.locale || context.timeZone) place = { locale: context.locale, timeZone: context.timeZone };
+  const next: Place = {};
+  try {
+    next.locale = Intl.getCanonicalLocales(context.locale?.replaceAll("_", "-") ?? [])[0];
+  } catch {}
+  try {
+    next.timeZone = new Intl.DateTimeFormat("en", { timeZone: context.timeZone }).resolvedOptions().timeZone;
+  } catch {}
+  const moved = next.locale !== place.locale || next.timeZone !== place.timeZone;
+  place = next;
+  // Not the form, which would lose the files chosen in it.
+  if (moved && current && current.view !== "document") draw(current);
 }
 
 app.ontoolinput = ({ arguments: args }) => {
   asked = args ?? {};
 };
 app.ontoolresult = (result) => {
-  if (result.isError || !result.structuredContent) {
-    const [first] = result.content;
-    root.replaceChildren(
-      el("p", { className: "bad", textContent: first?.type === "text" ? first.text : "Nothing to show." }),
-    );
-  } else draw(result.structuredContent as View);
+  const [first] = result.content;
+  if (result.isError || !result.structuredContent)
+    return say(first?.type === "text" ? first.text : "Nothing to show.", true);
+  const had = picked.size;
+  picked = new Set();
+  order = null;
+  // The program's own copy stays as it came.
+  draw(structuredClone(result.structuredContent) as View);
+  if (had) void tell("The person has nothing selected in the table.");
 };
+app.ontoolcancelled = () => say("This was stopped before there was anything to show.");
 app.onhostcontextchanged = adapt;
-app.connect().then(() => {
-  adapt(app.getHostContext());
-  if (current) draw(current);
-});
+app.connect().then(
+  () => {
+    adapt();
+    // What a program lets a page do is known only now.
+    if (current) draw(current);
+  },
+  (error) => say(`This page couldn't start: ${reason(error)}`, true),
+);

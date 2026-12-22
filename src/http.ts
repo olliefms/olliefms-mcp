@@ -16,7 +16,7 @@ import { Events, Subscribers } from "./events.js";
 import { FileLinks, serveLink } from "./files.js";
 import { type Caller, Identities, UnauthenticatedError } from "./identity.js";
 import { Library } from "./library.js";
-import { text } from "./results.js";
+import { failure, text } from "./results.js";
 import { buildServer, INFO } from "./server.js";
 import type { SkillShelf } from "./skills.js";
 import type { FileAccess } from "./tools.js";
@@ -54,9 +54,10 @@ function linkedFiles(links: FileLinks, caller: Caller): FileAccess {
     async take(operation, input, files) {
       if (files.some((f) => f.path))
         return { ...text("A path can't be read from here: give base64."), isError: true };
-      const given = files.filter((f) => f.base64);
-      if (given.length)
-        return given.map((f, i) => {
+      if (files.some((f) => !f.base64))
+        return failure("Nothing was added: one of the files is empty. Each needs its base64.");
+      if (files.length)
+        return files.map((f, i) => {
           const bytes = Buffer.from(f.base64 ?? "", "base64");
           return { name: f.name ?? `page-${i + 1}`, type: "", bytes: new Blob([bytes]) };
         });
