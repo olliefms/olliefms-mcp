@@ -82,15 +82,17 @@ IDP_CIMD_HOSTS=claude.ai
 ```
 
 It needs an OllieFMS server from pull request 137 (22 December 2026) or later, with built-in sign-in, that can reach
-those hosts on port 443. It is off until you turn it on.
+those hosts on port 443 directly: it does not use an `HTTPS_PROXY` for this. It is off until you turn it on.
 
 - **Name the hosts** whose programs may connect, separated by commas. Left out, any program on the internet may ask your people for access.
 - **To limit what these programs may ever do**, whoever uses them, add `IDP_CIMD_SCOPES`, such as
-  `IDP_CIMD_SCOPES=loads:read,trips:read`. Left out, an agent can do what its person can.
+  `IDP_CIMD_SCOPES=loads:read,trips:read`. Left out, an agent can do what its
+  person can, and for an administrator that is everything. Think of this if administrators will connect agents.
 - **The person is asked at every sign-in**, and shown the program's host and what it wants.
 - **To stop one for everybody**, use `olliefms idp client disable <its address>`. `olliefms idp client list` shows the
-  addresses.
-- **ChatGPT** publishes such a page too, on `chatgpt.com`. We haven't tried it. If it is refused, register it as below.
+  addresses. With several tenants, repeat it for each with `--tenant <slug>`.
+- **ChatGPT** publishes such a page too, on `chatgpt.com`. We haven't tried it. To try,
+  set `IDP_CIMD_HOSTS=claude.ai,chatgpt.com`. If it is refused, register it as below.
 
 Check it:
 
@@ -124,7 +126,8 @@ Leave out `--first-party`: it skips the question.
 A program that knows neither way may register itself, with the server's `IDP_DCR=on` and `IDP_DCR_SCOPES`. A program
 that did so can never manage users, devices or webhooks. The server's README explains the limits.
 
-With an external identity provider, register the clients there: `IDP_CIMD` and `IDP_DCR` are for built-in sign-in.
+With an external identity provider, register the clients there. Leave `IDP_CIMD` and `IDP_DCR` unset: OllieFMS
+does not start with them.
 
 ## Settings
 

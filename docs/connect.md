@@ -19,8 +19,8 @@ With a client id, the first line is
 **ChatGPT:** with developer mode on, add a connector with the address and choose OAuth. Enter the client id if you were
 given one.
 
-OllieFMS then asks whether the program may act for you, and shows where it comes from, such as claude.ai. Allow it
-only if you started this yourself just now.
+OllieFMS may then ask whether the program may act for you. If you entered no client id, it also shows where the
+program comes from, such as claude.ai. Allow it only if you started this yourself just now.
 
 **On your own computer,** when the server can't be reached from the internet: see
 [On one computer](setup.md#on-one-computer).
