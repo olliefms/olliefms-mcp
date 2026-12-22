@@ -25,7 +25,7 @@ with the caller's own token.
 | --- | --- |
 | `src/operations.ts`, `rules.ts` | The API document, compiled into operations |
 | `src/library.ts` | Reads that document and the server's guide, and keeps them fresh |
-| `src/identity.ts` | Whose token it is |
+| `src/identity.ts`, `sign-in.ts` | Whose token it is, and what a program may ask for |
 | `src/api.ts` | One call: inputs, idempotency, retries, refusals in words |
 | `src/tools.ts`, `results.ts` | The tools an agent sees |
 | `src/views.ts`, `views/` | Pages shown in the conversation (MCP Apps), built into `dist/view.html` |

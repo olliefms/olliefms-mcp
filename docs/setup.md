@@ -108,7 +108,7 @@ All are environment variables. An unknown `OLLIE_MCP_` name stops it from starti
 | `OLLIE_MCP_TOOLS` | `common` | `common`: about 25 tools, with the rest found by name. `all`: a tool for each operation, for programs that search tools themselves. That is some 370, too many for most |
 | `OLLIE_MCP_CREDENTIAL_TOOLS` | `off` | `on` also offers the operations that take or give out passwords and secrets: setting a password, registering a client or a tablet, creating a webhook, mail server settings. What passes through an agent stays in its history, often on someone else's computers |
 | `OLLIE_MCP_WEBHOOKS` | `on` | Lets an agent have events sent to an https address of its own. The address is checked first, and private networks are refused. `off` leaves following by stream and by polling |
-| `OLLIE_MCP_ALLOWED_ORIGINS` | none | Other sites whose pages may call this server from a browser, separated by commas |
+| `OLLIE_MCP_ALLOWED_ORIGINS` | none | Other sites whose pages may call this server from a browser, separated by commas. List them in the server's `CORS_ORIGINS` as well, or they can't sign in |
 | `OLLIE_MCP_UPLOAD_MAX_MB` | `25` | The largest upload by link. Keep it the same as the server's `DOCUMENT_MAX_MB` |
 | `OLLIE_MCP_WEBHOOK_TEST_ORIGINS` | none | For development only: addresses exempt from the https and private-network rules |
 
@@ -121,7 +121,11 @@ All are environment variables. An unknown `OLLIE_MCP_` name stops it from starti
   renew their subscriptions and carry on from where they were.
 - **Events and links use the person's last token.** When it ends, events wait, and nothing is lost, until the
   program signs in afresh.
-- **Upgrades.** It reads the server's operations again every ten minutes, so upgrade in any order.
+- **Upgrades.** Upgrade OllieFMS first when this guide asks for a newer server. Otherwise the order doesn't matter: it
+  reads the server's operations again every ten minutes. If your proxy still sends
+  `/.well-known/oauth-protected-resource/mcp` here, take that out, or nobody can sign in.
+- **Several tenants.** Each tenant's address needs a copy of its own, with that address as `OLLIE_URL`. Leave
+  `OLLIE_INTERNAL_URL` out: the server tells tenants apart by the address it is called at.
 - **Its log** has problems only: no tokens, links or records.
 
 ## On one computer

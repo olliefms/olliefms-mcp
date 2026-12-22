@@ -18,11 +18,10 @@ import { type Caller, Identities, UnauthenticatedError } from "./identity.js";
 import { Library } from "./library.js";
 import { failure, text } from "./results.js";
 import { buildServer, INFO } from "./server.js";
+import { RESOURCE_METADATA, SignIn } from "./sign-in.js";
 import type { SkillShelf } from "./skills.js";
 import type { FileAccess } from "./tools.js";
 
-/** OllieFMS's own page on signing in to this address. It names the address exactly as people type it. */
-const RESOURCE_METADATA = "/.well-known/oauth-protected-resource/mcp";
 const FILES = "/mcp/files/";
 const MAX_REQUEST_BYTES = 20 * 1024 * 1024;
 
@@ -149,40 +148,15 @@ export async function startHttp(
     },
   });
 
-  type Metadata = { resource?: string; scopes_supported?: string[] };
-  let signIn: { until: number; metadata: Metadata } | null = null;
-
-  async function resourceMetadata(): Promise<Metadata> {
-    if (signIn && signIn.until > Date.now()) return signIn.metadata;
-    const response = await fetch(config.internalUrl + RESOURCE_METADATA, {
-      signal: AbortSignal.timeout(8_000),
-      redirect: "error",
-    });
-    let metadata: Metadata = {};
-    if (response.ok) {
-      metadata = (await response.json()) as Metadata;
-      if (metadata.resource !== `${config.url}/mcp`)
-        log(
-          `People connect to ${config.url}/mcp, but OllieFMS calls it ${metadata.resource}: programs will refuse to sign in. OLLIE_URL has to be the server's API_RESOURCE`,
-        );
-    } else {
-      await response.body?.cancel();
-      log(
-        `OllieFMS answered ${response.status} for ${RESOURCE_METADATA}: programs can't sign in. It may need an upgrade`,
-      );
-    }
-    signIn = { until: Date.now() + 5 * 60_000, metadata };
-    return metadata;
-  }
-
+  const signIn = new SignIn(config, log);
   /** Asks for everything the person may do: some programs otherwise ask for nothing. The server narrows it. */
   async function challenge(refusal: Response): Promise<Response> {
     const said = refusal.headers.get("www-authenticate");
     if (refusal.status !== 401 || !said) return refusal;
-    const { scopes_supported } = await resourceMetadata().catch((): Metadata => ({}));
-    if (!scopes_supported?.length) return refusal;
+    const scopes = await signIn.allScopes();
+    if (!scopes.length) return refusal;
     const headers = new Headers(refusal.headers);
-    headers.set("www-authenticate", `${said}, scope="${scopes_supported.join(" ")}"`);
+    headers.set("www-authenticate", `${said}, scope="${scopes.join(" ")}"`);
     return new Response(refusal.body, { status: 401, headers });
   }
 
