@@ -18,8 +18,6 @@ export function pick(value: unknown, fields: readonly string[]): unknown {
   if (Array.isArray(value)) return value.map((item) => pick(item, fields));
   if (!value || typeof value !== "object") return value;
   const record = value as Record<string, unknown>;
-  if (Array.isArray(record.items) && "nextCursor" in record)
-    return { ...record, items: record.items.map((item) => pick(item, fields)) };
   const inside = new Map<string, string[] | null>([["id", null]]);
   for (const field of fields) {
     const dot = field.indexOf(".");
@@ -47,7 +45,12 @@ export function jsonResult(
   fields?: readonly string[],
 ): ToolResult {
   if (answer.kind === "empty") return text(`${operation.id}: done.`);
-  const value = fields?.length ? pick(answer.value, fields) : answer.value;
+  const whole = answer.value as { items?: unknown };
+  const value = !fields?.length
+    ? whole
+    : operation.listed
+      ? { ...whole, items: pick(whole.items, fields) }
+      : pick(whole, fields);
   const said = JSON.stringify(value);
   if (said.length <= MAX_CHARS) return text(said);
   // A change happened whatever its answer's size, and must not look as if it hadn't.

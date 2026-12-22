@@ -50,7 +50,7 @@ location ~ ^(/mcp(/.*)?|/\.well-known/oauth-protected-resource/mcp)$ {
     proxy_buffering off;             # events are a long-lived stream
     proxy_buffer_size 16k;           # the sign-in answer lists every scope
     proxy_read_timeout 300s;
-    client_max_body_size 26m;        # a little over MCP_UPLOAD_MAX_MB
+    client_max_body_size 26m;        # a little over OLLIE_MCP_UPLOAD_MAX_MB
 }
 ```
 
@@ -96,20 +96,20 @@ provider, register the clients there.
 
 ## Settings
 
-All are environment variables. An unknown `MCP_` name stops it from starting.
+All are environment variables. An unknown `OLLIE_MCP_` name stops it from starting.
 
 | Name | Default | |
 | --- | --- | --- |
 | `OLLIE_URL` | required | The address people open OllieFMS at, with no path. The same as the server's `API_RESOURCE` (its `PUBLIC_BASE_URL` when unset) |
 | `OLLIE_INTERNAL_URL` | `OLLIE_URL` | Where this server reaches OllieFMS, such as `http://olliefms:3000` on a private network. Plain http there is only as private as that network |
-| `MCP_HOST` | `127.0.0.1` | The address to listen on. The container uses `0.0.0.0` |
-| `MCP_PORT` | `3100` | |
-| `MCP_TOOLS` | `common` | `common`: about 25 tools, with the rest found by name. `all`: a tool for each operation, for programs that search tools themselves. That is some 370, too many for most |
-| `MCP_CREDENTIAL_TOOLS` | `off` | `on` also offers the operations that take or give out passwords and secrets: setting a password, registering a client or a tablet, creating a webhook, mail server settings. What passes through an agent stays in its history, often on someone else's computers |
-| `MCP_WEBHOOKS` | `on` | Lets an agent have events sent to an https address of its own. The address is checked first, and private networks are refused. `off` leaves following by stream and by polling |
-| `MCP_ALLOWED_ORIGINS` | none | Other sites whose pages may call this server from a browser, separated by commas |
-| `MCP_UPLOAD_MAX_MB` | `25` | The largest upload by link. Keep it the same as the server's `DOCUMENT_MAX_MB` |
-| `MCP_WEBHOOK_TEST_ORIGINS` | none | For development only: addresses exempt from the https and private-network rules |
+| `OLLIE_MCP_HOST` | `127.0.0.1` | The address to listen on. The container uses `0.0.0.0` |
+| `OLLIE_MCP_PORT` | `3100` | |
+| `OLLIE_MCP_TOOLS` | `common` | `common`: about 25 tools, with the rest found by name. `all`: a tool for each operation, for programs that search tools themselves. That is some 370, too many for most |
+| `OLLIE_MCP_CREDENTIAL_TOOLS` | `off` | `on` also offers the operations that take or give out passwords and secrets: setting a password, registering a client or a tablet, creating a webhook, mail server settings. What passes through an agent stays in its history, often on someone else's computers |
+| `OLLIE_MCP_WEBHOOKS` | `on` | Lets an agent have events sent to an https address of its own. The address is checked first, and private networks are refused. `off` leaves following by stream and by polling |
+| `OLLIE_MCP_ALLOWED_ORIGINS` | none | Other sites whose pages may call this server from a browser, separated by commas |
+| `OLLIE_MCP_UPLOAD_MAX_MB` | `25` | The largest upload by link. Keep it the same as the server's `DOCUMENT_MAX_MB` |
+| `OLLIE_MCP_WEBHOOK_TEST_ORIGINS` | none | For development only: addresses exempt from the https and private-network rules |
 
 ## What to know
 
@@ -144,4 +144,4 @@ the app's Settings page or with the server's CLI, and set `OLLIE_CLIENT_ID` and 
 needed.
 
 Then have the program run `node /path/to/olliefms-mcp/dist/cli.js stdio` with those variables. Of the settings
-above, `OLLIE_URL`, `OLLIE_INTERNAL_URL`, `MCP_TOOLS` and `MCP_CREDENTIAL_TOOLS` count here.
+above, `OLLIE_URL`, `OLLIE_INTERNAL_URL`, `OLLIE_MCP_TOOLS` and `OLLIE_MCP_CREDENTIAL_TOOLS` count here.

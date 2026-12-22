@@ -35,8 +35,10 @@ change that. Passwords, secrets and mail server settings are kept out of convers
 Its tools come in three kinds, so your program can treat them differently:
 
 - **Reading** changes nothing. It is safe to always allow.
-- **Changes** can be put right afterwards.
-- **Lasting changes** delete, cancel, send something to people outside, move money, or change who has access. Keep
+- **Changes** add or alter a record, and can be put right afterwards. On a load with customer tracking switched on,
+  a dispatch, a check call or a stop's time is also shown, and may be emailed, to the customer.
+- **Lasting changes** delete, cancel, send something to people outside, choose who is
+  kept informed, move money, or change who has access. Keep
   these on "ask me".
 
 Watch what it does, as you would a new hire. Papers and notes come from other people, and one could contain words

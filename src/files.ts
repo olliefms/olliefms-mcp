@@ -13,6 +13,7 @@ interface Ticket {
   input: Record<string, unknown>;
   /** An upload's own key, so sending the form twice files one document. */
   key: string;
+  uploading: boolean;
 }
 
 const LIFE_MS = 15 * 60_000;
@@ -40,7 +41,15 @@ export class FileLinks {
       throw new Error("Too many file links are open. Try again in a few minutes.");
     const id = randomBytes(24).toString("base64url");
     const until = Math.min(this.now() + LIFE_MS, caller.expiresAt);
-    this.tickets.set(id, { owner, until, caller, operation, input, key: randomBytes(16).toString("hex") });
+    this.tickets.set(id, {
+      owner,
+      until,
+      caller,
+      operation,
+      input,
+      key: randomBytes(16).toString("hex"),
+      uploading: false,
+    });
     return { url: `${this.baseUrl}/${id}`, until: new Date(until).toISOString() };
   }
 
@@ -88,6 +97,10 @@ function say(request: Request, status: number, title: string, detail: string, ex
   return Response.json({ message: `${title}. ${detail}`, ...extra }, { status, headers: PAGE_HEADERS });
 }
 
+// Each is held in memory while it is passed on.
+const UPLOADS_MAX = 8;
+let uploads = 0;
+
 /** Answers a link: a download, or the page and the form that take an upload. */
 export async function serveLink(
   request: Request,
@@ -104,7 +117,7 @@ export async function serveLink(
       "This link has ended",
       "Links last a few minutes. Ask your assistant for a new one.",
     );
-  const { caller, operation, input, key } = ticket;
+  const { caller, operation, input } = ticket;
   const upload = operation.body === "multipart";
 
   if (request.method === "GET" && upload)
@@ -144,20 +157,18 @@ accept="application/pdf,image/jpeg,image/png,image/heic,image/webp,image/tiff" a
         "The file is too big",
         `Up to ${Math.floor(maxBytes / 1024 / 1024)} MB at a time.`,
       );
-    const form = await request.formData().catch(() => null);
-    if (!form)
-      return say(request, 400, "The upload can't be read", "Send it as a form, with each page as `page`.");
-    const files: Upload[] = [];
-    for (const value of form.getAll("page"))
-      if (typeof value !== "string" && value.size)
-        files.push({ name: value.name, type: value.type, bytes: value });
-    if (!files.length) return say(request, 400, "No file was chosen", "Go back and choose one.");
-    const answer = await api.call(operation, input, caller.token, { files, key });
-    links.end(id);
-    const made = answer.kind === "json" ? (answer.value as { id?: string }) : {};
-    return say(request, 201, "Uploaded", "You can close this page and tell your assistant it is there.", {
-      id: made.id,
-    });
+    if (ticket.uploading)
+      return say(request, 409, "An upload is running", "Wait for the first one to finish.");
+    if (uploads >= UPLOADS_MAX)
+      return say(request, 503, "Too many uploads at once", "Try again in a minute.");
+    uploads += 1;
+    ticket.uploading = true;
+    try {
+      return await takeUpload(request, id, ticket, links, api);
+    } finally {
+      uploads -= 1;
+      ticket.uploading = false;
+    }
   } catch (error) {
     if (error instanceof RefusedError) {
       const { detail: said, title, errors } = error.problem;
@@ -167,4 +178,27 @@ accept="application/pdf,image/jpeg,image/png,image/heic,image/webp,image/tiff" a
     }
     return say(request, 502, "OllieFMS did not answer", "Try the link again in a moment.");
   }
+}
+
+async function takeUpload(
+  request: Request,
+  id: string,
+  { caller, operation, input, key }: Ticket,
+  links: FileLinks,
+  api: Api,
+): Promise<Response> {
+  const form = await request.formData().catch(() => null);
+  if (!form)
+    return say(request, 400, "The upload can't be read", "Send it as a form, with each page as `page`.");
+  const files: Upload[] = [];
+  for (const value of form.getAll("page"))
+    if (typeof value !== "string" && value.size)
+      files.push({ name: value.name, type: value.type, bytes: value });
+  if (!files.length) return say(request, 400, "No file was chosen", "Go back and choose one.");
+  const answer = await api.call(operation, input, caller.token, { files, key });
+  links.end(id);
+  const made = answer.kind === "json" ? (answer.value as { id?: string }) : {};
+  return say(request, 201, "Uploaded", "You can close this page and tell your assistant it is there.", {
+    id: made.id,
+  });
 }

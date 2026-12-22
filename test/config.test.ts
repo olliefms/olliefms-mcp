@@ -17,9 +17,9 @@ it("needs only the server's address", () => {
 it.each([
   [{}, "OLLIE_URL is needed"],
   [{ OLLIE_URL: "https://fleet.example.com/app" }, "no path"],
-  [{ OLLIE_URL, MCP_TOOL: "all" }, "MCP_TOOL is not a setting"],
-  [{ OLLIE_URL, MCP_TOOLS: "some" }, "common or all"],
-  [{ OLLIE_URL, MCP_PORT: "0" }, "whole number"],
+  [{ OLLIE_URL, OLLIE_MCP_TOOL: "all" }, "OLLIE_MCP_TOOL is not a setting"],
+  [{ OLLIE_URL, OLLIE_MCP_TOOLS: "some" }, "common or all"],
+  [{ OLLIE_URL, OLLIE_MCP_PORT: "0" }, "whole number"],
 ])("refuses %j", (env, message) => {
   expect(() => readConfig(env as Record<string, string>)).toThrow(message);
 });

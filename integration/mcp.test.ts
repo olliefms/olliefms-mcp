@@ -29,7 +29,7 @@ let driver: Client;
 let loadId: string;
 
 beforeAll(async () => {
-  world = await startWorld({ MCP_WEBHOOK_TEST_ORIGINS: `http://127.0.0.1:${HOOK_PORT}` });
+  world = await startWorld({ OLLIE_MCP_WEBHOOK_TEST_ORIGINS: `http://127.0.0.1:${HOOK_PORT}` });
   token = await signIn("owner", "mcp-integration-owner");
   ollie = api(token);
   owner = await connect(token);

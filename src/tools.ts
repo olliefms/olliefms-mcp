@@ -141,7 +141,11 @@ function likeness(a: string, b: string): number {
   return (row[b.length] ?? 0) / Math.max(a.length, b.length, 1);
 }
 
+/** Comparing takes time, and no name is as long as this. */
+const NAME_MAX = 64;
+
 export function nearest(name: string, among: Iterable<string>, count = 3): string[] {
+  if (name.length > NAME_MAX) return [];
   return [...among]
     .map((other) => [likeness(name.toLowerCase(), other.toLowerCase()), other] as const)
     .filter(([score]) => score > 0.5)
@@ -172,7 +176,7 @@ export class Toolbox {
     if (refused)
       return `${this.context.caller.name} may not use ${id}: it needs ${refused.scopes.join(" or ")}. An administrator can change what their account allows, or the sign-in may have left it out.`;
     const close = nearest(id, this.operations.keys());
-    return `There is no operation called ${name}.${close.length ? ` Did you mean ${close.join(", ")}?` : ""} find_operations searches them.`;
+    return `There is no operation called ${name.slice(0, NAME_MAX)}.${close.length ? ` Did you mean ${close.join(", ")}?` : ""} find_operations searches them.`;
   }
 
   async run(operation: Operation, given: Record<string, unknown>, signal?: AbortSignal): Promise<ToolResult> {
@@ -233,11 +237,12 @@ export class Toolbox {
     const known = Object.keys(inputSchema(operation, this.context.files).properties ?? {});
     const lines = Object.keys(given)
       .filter((name) => !known.includes(name))
+      .slice(0, 10)
       .map((name) => {
         const close = nearest(name, known);
-        return `- ${name} is not an input.${close.length ? ` Did you mean ${close.join(" or ")}?` : ""}`;
+        return `- ${name.slice(0, NAME_MAX)} is not an input.${close.length ? ` Did you mean ${close.join(" or ")}?` : ""}`;
       });
-    for (const issue of issues) lines.push(`- ${issue.message}`);
+    for (const issue of issues.slice(0, 10)) lines.push(`- ${issue.message.slice(0, 1_000)}`);
     return `The input for ${operation.id} is not right, and nothing was done:\n${[...new Set(lines)].join("\n")}`;
   }
 
@@ -339,8 +344,8 @@ export function registerTools(server: McpServer, context: ToolContext): Toolbox 
       title: "Find operations",
       description: `Everything ${context.caller.name} may do in OllieFMS, searched by words such as "driver pay statement" or "permit expiring". Areas: ${sections.join(", ")}.`,
       inputSchema: z.object({
-        query: z.string().describe("Words to look for; empty lists an area"),
-        area: z.string().optional(),
+        query: z.string().max(200).describe("Words to look for; empty lists an area"),
+        area: z.string().max(100).optional(),
       }),
       annotations: { ...ANNOTATIONS.read, title: "Find operations" },
     },
@@ -358,7 +363,7 @@ export function registerTools(server: McpServer, context: ToolContext): Toolbox 
       title: "Describe operations",
       description:
         "What operations do, their exact inputs and what they answer. Read this before the first use of one.",
-      inputSchema: z.object({ operations: z.array(z.string()).min(1).max(5) }),
+      inputSchema: z.object({ operations: z.array(z.string().max(100)).min(1).max(5) }),
       annotations: { ...ANNOTATIONS.read, title: "Describe operations" },
     },
     async ({ operations }) => {
@@ -376,7 +381,7 @@ export function registerTools(server: McpServer, context: ToolContext): Toolbox 
         title,
         description,
         inputSchema: z.object({
-          operation: z.string().describe("Such as invoices.list, from find_operations"),
+          operation: z.string().max(100).describe("Such as invoices.list, from find_operations"),
           input: z.record(z.string(), z.unknown()).optional().describe("As describe_operation shows"),
         }),
         annotations: { ...ANNOTATIONS[risk], title },
@@ -401,7 +406,7 @@ export function registerTools(server: McpServer, context: ToolContext): Toolbox 
   runner(
     "lasting",
     "Make a lasting change",
-    "Runs an operation that deletes, cancels, sends something to people outside, moves or commits money, files a return, or changes who has access. Tell the person what will happen first.",
+    "Runs an operation that deletes, cancels, sends something to people outside or chooses who is kept informed, moves or commits money, files a return, or changes who has access. Tell the person what will happen first.",
   );
   return box;
 }

@@ -8,8 +8,9 @@ metadata:
 # Check calls
 
 1. `trips.list` with `status` `dispatched,in_transit`, and `attention.list` with `section` `trips` for those late or silent.
-2. For each trip, read its stops (`trips.stops`): the next one without an `actualArrival` is where the truck is heading. `positions.latest` shows where it is.
+2. For each trip, read its stops (`trips.stops`): the next one without an `actualArrival`, leaving out those `skipped`, is where the truck is heading. `positions.latest` shows where it is.
 3. Record what you learn with `checkCalls.create` on the trip: `status`, `location`, `eta` for the next stop and `notes` in the driver's words. A delay needs `delayReason`.
+   With tracking on, what you record here and on the stops is what the customer sees, and may be emailed to them at once.
 4. Arrivals and departures go on the stop (`trips.updateStop`), as local time there. An earlier stop has to be departed or skipped first. A time marked `geofence` came from the truck itself: don't overwrite it with a guess.
 5. If the ETA is past the appointment, say by how much and who needs to hear it. Draft the message to the broker; don't send it until told to.
 

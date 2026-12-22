@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import type { ServerContext } from "@modelcontextprotocol/server";
 import { EventsError, EventsExtension } from "@modelcontextprotocol/server/ext/events";
 import { nodeWebhookSender } from "@modelcontextprotocol/server/ext/events/node";
@@ -38,8 +39,11 @@ type NotificationRow = {
 };
 type Page<T> = { items: T[]; nextCursor: string | null };
 
-/** One subscriber: a person through one of their programs. */
-const keyOf = (caller: Caller) => `${caller.id} ${caller.client}`;
+/** One subscriber: a person through one of their programs, with what that sign-in was allowed. */
+export const keyOf = (caller: Caller) =>
+  createHash("sha256")
+    .update(JSON.stringify([caller.id, caller.client, [...caller.scopes].sort()]))
+    .digest("base64url");
 
 /** The newest sign-in of each subscriber. A subscription outlives the request that made it, and one token. */
 export class Subscribers {
@@ -156,7 +160,8 @@ export class Events {
         const read = (query: object) =>
           this.read<NotificationRow>(caller, "notifications.list", { order: "newest", ...query }, ctx.signal);
         const newest = (await read({ limit: 1 })).items[0]?.id ?? 0;
-        if (cursor === null || !/^\d+$/.test(cursor)) return { events: [], cursor: String(newest) };
+        if (cursor === null || !/^\d+$/.test(cursor))
+          return { events: [], cursor: String(newest), truncated: cursor !== null };
         const from = Number(cursor);
         if (newest <= from) return { events: [], cursor };
         const rows: NotificationRow[] = [];
@@ -213,7 +218,11 @@ export class Events {
       check: async (ctx, { kinds, recordId, types, includeOwn }, cursor) => {
         const caller = subscribers.current(ctx.principal);
         if (cursor === null || !/^(s\d+|c.+)$/.test(cursor))
-          return { events: [], cursor: `s${await this.head(caller, ctx.signal)}` };
+          return {
+            events: [],
+            cursor: `s${await this.head(caller, ctx.signal)}`,
+            truncated: cursor !== null,
+          };
         const page = await this.read<EventRow>(
           caller,
           "events.list",
@@ -289,7 +298,7 @@ export class Events {
       let said = "";
       for await (const chunk of response.body.pipeThrough(new TextDecoderStream())) {
         said += chunk;
-        const id = /^id: ?(\d+)\r?$/m.exec(said)?.[1];
+        const id = /^id: ?(\d+)\r?\n/m.exec(said)?.[1];
         if (id) return Number(id);
       }
       throw new Error("OllieFMS ended its event stream early");

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { Api } from "../src/api.js";
 import { jsonResult, pick } from "../src/results.js";
 import { type FileAccess, instructions, nearest, Toolbox } from "../src/tools.js";
-import { caller, fakeFetch, knowledge, operation } from "./fixtures.js";
+import { caller, catalog, fakeFetch, knowledge, operation } from "./fixtures.js";
 
 const files: FileAccess = {
   describe: "",
@@ -56,8 +56,27 @@ describe("the toolbox", () => {
 });
 
 it("keeps only the fields asked for, and always the id", () => {
-  const page = { items: [{ id: 1, a: 2, b: { c: 3, d: 4 } }], nextCursor: "n" };
-  expect(pick(page, ["b.c"])).toEqual({ items: [{ id: 1, b: { c: 3 } }], nextCursor: "n" });
+  expect(pick([{ id: 1, a: 2, b: { c: 3, d: 4 } }], ["b.c"])).toEqual([{ id: 1, b: { c: 3 } }]);
+});
+
+it("finds the fields it offers in every answer", () => {
+  for (const o of catalog.operations.values()) {
+    const [field] = o.answerFields.filter((f) => f !== "id");
+    if (o.risk !== "read" || !field) continue;
+    const record = { [field]: "here" };
+    const value = o.listed ? { items: [record], nextCursor: null } : record;
+    const [content] = jsonResult(o, { kind: "json", value }, [field]).content;
+    expect(content, o.id).toMatchObject({ text: JSON.stringify(value) });
+  }
+});
+
+it("isn't slowed by an endless name", async () => {
+  const { fetch } = fakeFetch({});
+  const started = performance.now();
+  const endless = "x".repeat(5_000_000);
+  box(fetch).find(endless);
+  await box(fetch).run(operation("loads.create"), { [endless]: 1 });
+  expect(performance.now() - started).toBeLessThan(1_000);
 });
 
 it("never makes a change that happened look like one that didn't", () => {

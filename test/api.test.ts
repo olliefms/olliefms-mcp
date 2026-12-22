@@ -38,6 +38,17 @@ describe("calling an operation", () => {
     expect(lost.asked).toHaveLength(1);
   });
 
+  it.each([
+    [504, {}],
+    [500, {}],
+    [409, { type: "https://olliefms.org/problems/idempotency-in-progress" }],
+  ])("never calls a change refused when %i leaves it open", async (status, body) => {
+    const { fetch, asked } = fakeFetch({ status, body });
+    const call = new Api("http://ollie", fetch).call(operation("customers.create"), {}, token, { key: "k1" });
+    await expect(call).rejects.toThrow('"idempotencyKey": "k1"');
+    expect(asked).toHaveLength(3);
+  });
+
   it("says why it was refused, field by field", async () => {
     const { fetch } = fakeFetch({
       status: 409,

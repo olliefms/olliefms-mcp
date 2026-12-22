@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { Subscribers } from "../src/events.js";
+import { keyOf, Subscribers } from "../src/events.js";
 import { FileLinks } from "../src/files.js";
 import { Identities, UnauthenticatedError } from "../src/identity.js";
 import { caller, fakeFetch, operation } from "./fixtures.js";
@@ -43,12 +43,17 @@ it("turns a truck device away", async () => {
 it("follows events with a subscriber's newest token, and waits when that has expired", () => {
   let now = 0;
   const subscribers = new Subscribers(() => now);
+  const key = keyOf(caller());
   subscribers.saw(caller({ expiresAt: 100 }));
   subscribers.saw(caller({ expiresAt: 50 }));
-  expect(subscribers.current("p1 agent").expiresAt).toBe(100);
+  // A sign-in allowed less never follows with one allowed more.
+  const less = caller({ expiresAt: 200, scopes: new Set(["events:read"]) });
+  subscribers.saw(less);
+  expect(subscribers.current(key).expiresAt).toBe(100);
+  expect(subscribers.current(keyOf(less))).toBe(less);
   now = 100;
-  expect(() => subscribers.current("p1 agent")).toThrow(/expired/);
-  expect(() => subscribers.current("p2 agent")).toThrow(/Sign in/);
+  expect(() => subscribers.current(key)).toThrow(/expired/);
+  expect(() => subscribers.current("nobody")).toThrow(/Sign in/);
 });
 
 it("ends a file link with the token behind it", () => {

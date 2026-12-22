@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { chmod, mkdir, open, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { homedir, tmpdir } from "node:os";
 import { basename, dirname, extname, join } from "node:path";
@@ -71,31 +71,50 @@ export function fileStore(file: string): TokenStore {
 }
 
 const LOCK_STALE_MS = 60_000;
+const isStale = (lock: string) =>
+  stat(lock).then(
+    (s) => Date.now() - s.mtimeMs > LOCK_STALE_MS,
+    () => false,
+  );
+
+/** Removes a stale lock. One program at a time looks again and removes it, or it could remove its successor. */
+async function clearStale(lock: string): Promise<void> {
+  const guard = `${lock}.clearing`;
+  try {
+    await writeFile(guard, "", { flag: "wx", mode: 0o600 });
+  } catch {
+    if (await isStale(guard)) await rm(guard, { force: true });
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    return;
+  }
+  try {
+    if (await isStale(lock)) await rm(lock, { force: true });
+  } finally {
+    await rm(guard, { force: true });
+  }
+}
 
 /** A refresh token works once, so two programs sharing a sign-in take turns to use it. */
 export function fileLock(file: string): StoreLock {
   return async (run) => {
     const lock = `${file}.lock`;
+    const mine = randomUUID();
     await mkdir(dirname(file), { recursive: true, mode: 0o700 });
     for (;;) {
       try {
-        await (await open(lock, "wx", 0o600)).close();
+        await writeFile(lock, mine, { flag: "wx", mode: 0o600 });
         break;
       } catch (error) {
         if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
-        const age = await stat(lock).then(
-          (s) => Date.now() - s.mtimeMs,
-          () => 0,
-        );
         // Left behind by a program that was stopped half way.
-        if (age > LOCK_STALE_MS) await rm(lock, { force: true });
+        if (await isStale(lock)) await clearStale(lock);
         else await new Promise((resolve) => setTimeout(resolve, 100));
       }
     }
     try {
       return await run();
     } finally {
-      await rm(lock, { force: true });
+      if ((await readFile(lock, "utf8").catch(() => "")) === mine) await rm(lock, { force: true });
     }
   };
 }
@@ -139,8 +158,7 @@ export async function logout(url: string, clientId: string): Promise<void> {
 const localFiles: FileAccess = {
   describe: "The pages in order: the path of a PDF or a photo on this computer, or its base64",
   async hand(operation, _input, answer) {
-    const target = join(tmpdir(), "olliefms-mcp", randomUUID());
-    await mkdir(target, { recursive: true, mode: 0o700 });
+    const target = await mkdtemp(join(tmpdir(), "olliefms-mcp-"));
     const file = join(target, basename(answer.name ?? operation.id).replace(/[^\w.() -]/g, "_"));
     await writeFile(file, Buffer.from(await answer.response.arrayBuffer()), { mode: 0o600 });
     return text(`Saved the file (${answer.type}) to ${file}`);

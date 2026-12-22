@@ -14,8 +14,8 @@ COPY --from=build /app/dist ./dist
 COPY package.json LICENSE COPYRIGHT ./
 COPY skills ./skills
 USER node
-ENV NODE_ENV=production MCP_HOST=0.0.0.0 MCP_PORT=3100
+ENV NODE_ENV=production OLLIE_MCP_HOST=0.0.0.0 OLLIE_MCP_PORT=3100
 EXPOSE 3100
-HEALTHCHECK CMD ["node", "-e", "fetch(`http://127.0.0.1:${process.env.MCP_PORT}/mcp/health`).then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+HEALTHCHECK CMD ["node", "-e", "fetch(`http://127.0.0.1:${process.env.OLLIE_MCP_PORT}/mcp/health`).then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
 ENTRYPOINT ["node", "dist/cli.js"]
 CMD ["serve"]

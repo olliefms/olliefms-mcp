@@ -19,14 +19,14 @@ export interface Config {
 }
 
 const KNOWN = new Set([
-  "MCP_HOST",
-  "MCP_PORT",
-  "MCP_TOOLS",
-  "MCP_CREDENTIAL_TOOLS",
-  "MCP_ALLOWED_ORIGINS",
-  "MCP_WEBHOOKS",
-  "MCP_WEBHOOK_TEST_ORIGINS",
-  "MCP_UPLOAD_MAX_MB",
+  "OLLIE_MCP_HOST",
+  "OLLIE_MCP_PORT",
+  "OLLIE_MCP_TOOLS",
+  "OLLIE_MCP_CREDENTIAL_TOOLS",
+  "OLLIE_MCP_ALLOWED_ORIGINS",
+  "OLLIE_MCP_WEBHOOKS",
+  "OLLIE_MCP_WEBHOOK_TEST_ORIGINS",
+  "OLLIE_MCP_UPLOAD_MAX_MB",
 ]);
 
 export class ConfigError extends Error {}
@@ -68,7 +68,7 @@ const list = (name: string, value: string | undefined) =>
 export function readConfig(env: Record<string, string | undefined>): Config {
   // A misspelt setting that is quietly ignored leaves someone believing it is on.
   for (const name of Object.keys(env))
-    if (name.startsWith("MCP_") && !KNOWN.has(name)) throw new ConfigError(`${name} is not a setting`);
+    if (name.startsWith("OLLIE_MCP_") && !KNOWN.has(name)) throw new ConfigError(`${name} is not a setting`);
   if (!env.OLLIE_URL)
     throw new ConfigError(
       "OLLIE_URL is needed: the address people open OllieFMS at, https://fleet.example.com",
@@ -77,13 +77,13 @@ export function readConfig(env: Record<string, string | undefined>): Config {
   return {
     url,
     internalUrl: env.OLLIE_INTERNAL_URL ? origin("OLLIE_INTERNAL_URL", env.OLLIE_INTERNAL_URL) : url,
-    host: env.MCP_HOST || "127.0.0.1",
-    port: whole("MCP_PORT", env.MCP_PORT, 3100, 65535),
-    tools: choice("MCP_TOOLS", env.MCP_TOOLS, ["common", "all"]),
-    credentials: choice("MCP_CREDENTIAL_TOOLS", env.MCP_CREDENTIAL_TOOLS, ["off", "on"]) === "on",
-    allowedOrigins: list("MCP_ALLOWED_ORIGINS", env.MCP_ALLOWED_ORIGINS),
-    webhooks: choice("MCP_WEBHOOKS", env.MCP_WEBHOOKS, ["on", "off"]) === "on",
-    webhookTestOrigins: list("MCP_WEBHOOK_TEST_ORIGINS", env.MCP_WEBHOOK_TEST_ORIGINS),
-    uploadMaxBytes: whole("MCP_UPLOAD_MAX_MB", env.MCP_UPLOAD_MAX_MB, 25, 1024) * 1024 * 1024,
+    host: env.OLLIE_MCP_HOST || "127.0.0.1",
+    port: whole("OLLIE_MCP_PORT", env.OLLIE_MCP_PORT, 3100, 65535),
+    tools: choice("OLLIE_MCP_TOOLS", env.OLLIE_MCP_TOOLS, ["common", "all"]),
+    credentials: choice("OLLIE_MCP_CREDENTIAL_TOOLS", env.OLLIE_MCP_CREDENTIAL_TOOLS, ["off", "on"]) === "on",
+    allowedOrigins: list("OLLIE_MCP_ALLOWED_ORIGINS", env.OLLIE_MCP_ALLOWED_ORIGINS),
+    webhooks: choice("OLLIE_MCP_WEBHOOKS", env.OLLIE_MCP_WEBHOOKS, ["on", "off"]) === "on",
+    webhookTestOrigins: list("OLLIE_MCP_WEBHOOK_TEST_ORIGINS", env.OLLIE_MCP_WEBHOOK_TEST_ORIGINS),
+    uploadMaxBytes: whole("OLLIE_MCP_UPLOAD_MAX_MB", env.OLLIE_MCP_UPLOAD_MAX_MB, 25, 1024) * 1024 * 1024,
   };
 }

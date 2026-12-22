@@ -1,9 +1,10 @@
 import type { Operation, Risk, Schema } from "./operations.js";
 
-// What an operation's last word says it does. Anything here reaches people outside, moves money, ends
-// access, or leaves a mark nobody can remove, so a host should ask before each one.
+// What an operation's last word says it does. Anything here reaches people outside, moves money, changes who has
+// access, or takes something away, so a host should ask before each one. A record that only grows, such as a check
+// call or a note, is a plain change.
 const LASTING =
-  /^(delete|remove|void|cancel|archive|revoke|disable|suspend|disconnect|clear(?!BankItems)|purge|pay|refund|send|submit|file|fund|close(?!Checklist)|approve|reconcile|signOut|setRoles|setScopes|setPassword|issueLink|rotateSecret|ping|test)/i;
+  /^(delete|remove|void|cancel|archive|revoke|disable|enable|suspend|disconnect|clear(?!BankItems)|purge|pay|refund|send|submit|file|fund|close(?!Checklist)|approve|reconcile|signOut|setRoles|setScopes|setPassword|issueLink|rotateSecret|ping|test)/i;
 const LASTING_IDS = new Set([
   // Issuing takes a number for good.
   "invoices.create",
@@ -12,8 +13,18 @@ const LASTING_IDS = new Set([
   "compliance.certificates.request",
   "customers.createStatement",
   "idp.users.create",
-  "idp.users.enable",
-  "principals.enable",
+  // Who hears about a load, a customer or the company, from then on.
+  "brand.update",
+  "tracking.contactCreate",
+  "tracking.customerUpdate",
+  "tracking.linkCreate",
+  "tracking.linkUpdate",
+  "tracking.update",
+  "tracking.webhookUpdate",
+  "webhooks.retryDelivery",
+  "webhooks.update",
+  "instance.tenants.create",
+  "modules.connect",
   "tracking.linkSend",
   "tracking.linkRevoke",
   "tracking.webhookDelete",

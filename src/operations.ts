@@ -41,6 +41,8 @@ export interface Operation {
   /** The names in the answer, or in each item of a list. */
   answerFields: string[];
   paged: boolean;
+  /** The answer holds its records under `items`. */
+  listed: boolean;
   /** Takes an Idempotency-Key. */
   repeatable: boolean;
 }
@@ -91,12 +93,13 @@ const isObject = (schema: Schema | undefined): schema is Schema & { properties: 
   schema?.properties !== undefined && (schema.type === "object" || schema.type === undefined);
 
 /** What an answer holds: a list's items, or the record itself. */
-function answerOf(schema: Schema | undefined): { fields: string[]; paged: boolean } {
-  if (!schema) return { fields: [], paged: false };
+function answerOf(schema: Schema | undefined): { fields: string[]; paged: boolean; listed: boolean } {
+  if (!schema) return { fields: [], paged: false, listed: false };
   const items = schema.properties?.items?.items;
   return {
     fields: Object.keys((items ?? schema).properties ?? {}),
     paged: schema.properties?.nextCursor !== undefined,
+    listed: items !== undefined,
   };
 }
 
@@ -155,7 +158,7 @@ function compile(
 
   const answerTypes = Object.keys(success?.content ?? {});
   const json = success?.content?.["application/json"]?.schema;
-  const { fields, paged } = answerOf(json && inline(json, all));
+  const { fields, paged, listed } = answerOf(json && inline(json, all));
   const description = raw.description ?? "";
   const operation: Operation = {
     id,
@@ -177,6 +180,7 @@ function compile(
     answer: json ? "json" : answerTypes.length || method === "get" ? "file" : "empty",
     answerFields: fields,
     paged,
+    listed,
     repeatable: named("header").some((p) => p.name.toLowerCase() === "idempotency-key"),
   };
   if (!operation.summary) operation.summary = id;

@@ -77,11 +77,22 @@ export class NoAnswerError extends Error {
 }
 
 const TRANSIENT = new Set([502, 503, 504]);
+const IN_PROGRESS = "https://olliefms.org/problems/idempotency-in-progress";
 const ATTEMPTS = 3;
 const TIMEOUT_MS = 60_000;
 const UPLOAD_TIMEOUT_MS = 300_000;
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** An answer that doesn't say whether the thing was done. */
+class UnsettledError extends Error {
+  constructor(
+    message: string,
+    readonly wait: number,
+  ) {
+    super(message);
+  }
+}
 
 /** Calls the server's operations with a caller's own token. */
 export class Api {
@@ -138,24 +149,30 @@ export class Api {
           signal,
           redirect: "error",
         });
-        if (TRANSIENT.has(response.status) && safe && attempt < ATTEMPTS) {
-          await response.body?.cancel();
-          await sleep(250 * attempt);
-          continue;
-        }
         if (response.status === 401 && token.renew && !renewed) {
           renewed = true;
           await response.body?.cancel();
           token.renew(access);
           continue;
         }
-        if (!response.ok) throw await refusal(operation.id, response);
+        if (!response.ok) {
+          const refused = await refusal(operation.id, response);
+          // Neither is a no: a proxy lost the answer, or the first try is still running under this key.
+          const running = refused.problem.type === IN_PROGRESS;
+          if (
+            TRANSIENT.has(response.status) ||
+            running ||
+            (response.status >= 500 && operation.risk !== "read")
+          )
+            throw new UnsettledError(refused.message, running ? 1_000 : 250);
+          throw refused;
+        }
         return await readAnswer(operation, response);
       } catch (error) {
         if (error instanceof RefusedError) throw error;
         if (options.signal?.aborted) throw options.signal.reason;
         if (safe && attempt < ATTEMPTS && !signal.aborted) {
-          await sleep(250 * attempt);
+          await sleep((error instanceof UnsettledError ? error.wait : 250) * attempt);
           continue;
         }
         throw new NoAnswerError(operation, key, error);
