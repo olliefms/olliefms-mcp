@@ -7,7 +7,8 @@ There are two ways to run it. **Beside the server**, one copy serves everyone, i
 
 ## Beside the server
 
-It answers on the same address as OllieFMS, at `/mcp`. It has to: people sign in to OllieFMS for one address, and
+It needs an OllieFMS server from 22 December 2026 (pull request 135) or later. It answers on the same address as
+OllieFMS, at `/mcp`. It has to: people sign in to OllieFMS for one address, and
 a token is only good there. A separate host name does not work.
 
 ### 1. Run it
@@ -26,15 +27,15 @@ OLLIE_URL=https://fleet.example.com npm start
 
 It keeps nothing on disk and needs no database.
 
-### 2. Send it its addresses
+### 2. Send it its address
 
-The proxy in front of OllieFMS sends two paths here, and the rest where they go now.
+The proxy in front of OllieFMS sends `/mcp` here, and the rest where it goes now.
 
 Caddy:
 
 ```
 fleet.example.com {
-	@mcp path /mcp /mcp/* /.well-known/oauth-protected-resource/mcp
+	@mcp path /mcp /mcp/*
 	reverse_proxy @mcp 127.0.0.1:3100
 	reverse_proxy 127.0.0.1:3000
 }
@@ -43,7 +44,7 @@ fleet.example.com {
 nginx, inside the `server` block:
 
 ```
-location ~ ^(/mcp(/.*)?|/\.well-known/oauth-protected-resource/mcp)$ {
+location ~ ^/mcp(/.*)?$ {
     proxy_pass http://127.0.0.1:3100;
     proxy_http_version 1.1;
     proxy_set_header Host $host;
@@ -61,8 +62,12 @@ Check it:
 
 ```sh
 curl https://fleet.example.com/mcp/health                                   # {"status":"ok"}
-curl https://fleet.example.com/.well-known/oauth-protected-resource/mcp     # "resource" is your address
+curl https://fleet.example.com/.well-known/oauth-protected-resource/mcp     # "resource" ends in /mcp
 ```
+
+The `resource` has to be exactly the address people will type. If it isn't, set the server's `API_RESOURCE`. The
+server's [guide to agents](https://github.com/olliefms/olliefms-server/blob/main/docs/operations/agents.md) says more,
+and what an external identity provider needs.
 
 ### 3. Let programs sign people in
 
@@ -89,10 +94,6 @@ Leave out `--first-party`: it skips the question.
 Or let programs register themselves with the server's `IDP_DCR=on` and `IDP_DCR_SCOPES`. A program that did so can
 never manage users, devices or webhooks. The server's README explains the limits. With an external identity
 provider, register the clients there.
-
-> **Known limit.** Claude's web, desktop and phone apps need the server to accept `<your address>/mcp` as a name
-> for itself. Servers that don't yet serve their own `/.well-known/oauth-protected-resource/mcp` work with programs
-> that follow the standard more loosely, such as Claude Code.
 
 ## Settings
 

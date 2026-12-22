@@ -19,7 +19,7 @@ const REDIRECT = "http://localhost:8765/callback";
 
 function proxy(): Promise<Server> {
   const server = createServer((req, res) => {
-    const mcp = /^\/mcp(\/|$|\?)|^\/\.well-known\/oauth-protected-resource\/mcp$/.test(req.url ?? "");
+    const mcp = /^\/mcp(\/|$|\?)/.test(req.url ?? "");
     const onward = request(
       { port: mcp ? MCP_PORT : 3001, path: req.url, method: req.method, headers: req.headers },
       (answer) => {

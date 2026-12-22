@@ -21,7 +21,8 @@ import { buildServer, INFO } from "./server.js";
 import type { SkillShelf } from "./skills.js";
 import type { FileAccess } from "./tools.js";
 
-const RESOURCE_METADATA = "/.well-known/oauth-protected-resource";
+/** OllieFMS's own page on signing in to this address. It names the address exactly as people type it. */
+const RESOURCE_METADATA = "/.well-known/oauth-protected-resource/mcp";
 const FILES = "/mcp/files/";
 const MAX_REQUEST_BYTES = 20 * 1024 * 1024;
 
@@ -125,7 +126,7 @@ export async function startHttp(
   );
 
   const authenticate = requireBearerAuth({
-    resourceMetadataUrl: `${config.url}${RESOURCE_METADATA}/mcp`,
+    resourceMetadataUrl: `${config.url}${RESOURCE_METADATA}`,
     verifier: {
       async verifyAccessToken(token) {
         try {
@@ -151,23 +152,25 @@ export async function startHttp(
   type Metadata = { resource?: string; scopes_supported?: string[] };
   let signIn: { until: number; metadata: Metadata } | null = null;
 
-  /** What the server says of its own sign-in, which is this one's too: they are one protected resource. */
   async function resourceMetadata(): Promise<Metadata> {
     if (signIn && signIn.until > Date.now()) return signIn.metadata;
-    const read = (path: string) =>
-      fetch(config.internalUrl + path, { signal: AbortSignal.timeout(8_000), redirect: "error" });
-    // A server that knows this one's address by name has a document for it. An older one has only its own.
-    let response = await read(`${RESOURCE_METADATA}/mcp`);
-    if (!response.ok) {
+    const response = await fetch(config.internalUrl + RESOURCE_METADATA, {
+      signal: AbortSignal.timeout(8_000),
+      redirect: "error",
+    });
+    let metadata: Metadata = {};
+    if (response.ok) {
+      metadata = (await response.json()) as Metadata;
+      if (metadata.resource !== `${config.url}/mcp`)
+        log(
+          `People connect to ${config.url}/mcp, but OllieFMS calls it ${metadata.resource}: programs will refuse to sign in. OLLIE_URL has to be the server's API_RESOURCE`,
+        );
+    } else {
       await response.body?.cancel();
-      response = await read(RESOURCE_METADATA);
-    }
-    if (!response.ok) throw new Error(`OllieFMS answered ${response.status} when asked how to sign in`);
-    const metadata = (await response.json()) as Metadata;
-    if (metadata.resource !== config.url && metadata.resource !== `${config.url}/mcp`)
       log(
-        `OLLIE_URL is ${config.url}, but OllieFMS calls itself ${metadata.resource}: programs may refuse to sign in`,
+        `OllieFMS answered ${response.status} for ${RESOURCE_METADATA}: programs can't sign in. It may need an upgrade`,
       );
+    }
     signIn = { until: Date.now() + 5 * 60_000, metadata };
     return metadata;
   }
@@ -206,7 +209,7 @@ export async function startHttp(
   async function answer(request: Request): Promise<Response> {
     const { pathname } = new URL(request.url);
     const preflight = request.method === "OPTIONS" && request.headers.has("access-control-request-method");
-    const open = pathname.startsWith(RESOURCE_METADATA) || pathname === "/mcp/server-card";
+    const open = pathname === "/mcp/server-card";
     if (preflight)
       return withCors(
         request,
@@ -219,15 +222,6 @@ export async function startHttp(
           },
         }),
         open,
-      );
-    if (pathname === `${RESOURCE_METADATA}/mcp`)
-      return withCors(
-        request,
-        Response.json(
-          { ...(await resourceMetadata()), resource_name: INFO.title },
-          { headers: { "cache-control": "max-age=300" } },
-        ),
-        true,
       );
     if (pathname === "/mcp/server-card") return withCors(request, card(), true);
     if (pathname === "/mcp/health") return Response.json({ status: "ok" });

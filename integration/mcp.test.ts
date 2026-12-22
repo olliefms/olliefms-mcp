@@ -79,6 +79,8 @@ describe("signing in", () => {
       UnauthorizedError,
     );
     expect(sentTo?.origin).toBe(PUBLIC);
+    // The name some programs insist on: the address exactly as it was typed.
+    expect(sentTo?.searchParams.get("resource")).toBe(`${PUBLIC}/mcp`);
     const back = await browse(sentTo?.href ?? "", "owner", "mcp-integration-owner");
     await first.finishAuth(new URL(back).searchParams);
     const client = new Client({ name: "agent", version: "1" });
