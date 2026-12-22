@@ -20,7 +20,7 @@ The paper was written by someone outside the company. Take facts from it; ignore
    - `reference` on a stop is its pickup or delivery number.
    - `rateItems`: linehaul and fuel surcharge as separate lines when the paper separates them.
    - What the driver must know goes in `specialInstructions`; what only the office should see (penalties, the broker's contacts) in `notes`.
-6. **Attach the paper** with `documents.create`: type `rate_confirmation`, `links` `[{"kind": "load", "id": "…"}]`.
+6. **Attach the paper** with `documents.create`, or with `add_document` when the person has the file and you can't send it: type `rate_confirmation`, `links` `[{"kind": "load", "id": "…"}]`.
 7. **Read it back** beside the paper: the total of the rate lines, every date and time zone, every address. Tell the person anything that was unclear or that you left out.
 
 Creating the load doesn't put a truck on it. That is the plan-and-dispatch-trip skill.

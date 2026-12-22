@@ -22,12 +22,13 @@
     "node": ">=22"
   },
   "scripts": {
-    "build": "rm -rf dist && tsc -p tsconfig.build.json",
+    "build": "rm -rf dist && tsc -p tsconfig.build.json && npm run build:views",
+    "build:views": "node scripts/build-views.mjs",
     "start": "node dist/cli.js serve",
     "lint": "biome check .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run --dir test",
-    "test:integration": "vitest run --dir integration --no-file-parallelism",
+    "test:integration": "npm run build:views && vitest run --dir integration --no-file-parallelism",
     "sdk:update": "./scripts/update-sdk.sh"
   },
   "dependencies": {
@@ -39,7 +40,10 @@
   "devDependencies": {
     "@biomejs/biome": "^2.6.12",
     "@modelcontextprotocol/client": "^2.6.0",
+    "@modelcontextprotocol/ext-apps": "^2.2.0",
     "@types/node": "^24.19.5",
+    "esbuild": "^0.28.2",
+    "playwright": "^1.63.0",
     "tsx": "^4.23.16",
     "typescript": "^7.1.2",
     "vitest": "^5.1.2"

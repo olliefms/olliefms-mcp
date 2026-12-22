@@ -25,7 +25,13 @@ claude mcp login ollie
   facilities, creates the load and attaches the paper.
 - "Who can cover the Memphis load on Monday, with the hours to do it?"
 - "What can we invoice?"
+- "Show me this week's unpaid invoices as a table." You can sort it, and select rows to talk about.
+- "Show me trip TR-2026-0142."
+- "I have the signed delivery receipt for that load." It gives you a place to choose the file.
 - "Tell me when a truck is running late." Your program has to support MCP events.
+
+Tables, trips and the place for a file appear in programs that show MCP Apps. Elsewhere the agent answers in words, and
+gives you a link for a file.
 
 ## What it can do
 

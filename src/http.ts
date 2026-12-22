@@ -50,6 +50,7 @@ function linkedFiles(links: FileLinks, caller: Caller): FileAccess {
         ],
       };
     },
+    link: (operation, input) => links.make(caller, operation, input),
     async take(operation, input, files) {
       if (files.some((f) => f.path))
         return { ...text("A path can't be read from here: give base64."), isError: true };

@@ -58,6 +58,7 @@ jobs:
           cat server.log; exit 1
       - name: The operations tested against are the server's own
         run: diff <(jq -S .paths server/openapi.json) <(jq -S .paths test/openapi.json)
+      - run: npx playwright install --with-deps --only-shell chromium
       - run: npm run test:integration
       - run: cat server.log
         if: failure()

@@ -3,6 +3,7 @@ import { McpServer, type ServerExtension } from "@modelcontextprotocol/server";
 import type { Events } from "./events.js";
 import { registerSkills, type SkillShelf, skillsExtension } from "./skills.js";
 import { instructions, registerTools, Toolbox, type ToolContext } from "./tools.js";
+import { registerViews } from "./views.js";
 
 const { version } = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as {
   version: string;
@@ -27,7 +28,7 @@ export function buildServer(context: ToolContext, shelf: SkillShelf, events: Eve
     instructions: instructions(context, skills.length > 0),
     extensions,
   });
-  registerTools(server, context);
+  registerViews(server, registerTools(server, context), context.all);
   registerSkills(server, skills);
   return server;
 }
