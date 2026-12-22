@@ -9,7 +9,7 @@ metadata:
 
 1. `trips.list` with `status` `dispatched,in_transit`, and `attention.list` with `section` `trips` for those late or silent.
 2. For each trip, read its stops (`trips.stops`): the next one without an `actualArrival`, leaving out those `skipped`, is where the truck is heading. `positions.latest` shows where it is.
-   `trips.route` says how far it still has to drive (`milesToNextStop` under `truck`) and whether it is off its route. Its `truck` is null when that isn't known, and it has no drive times: miles left are a reason to ask about an ETA, not an ETA.
+   `trips.route` says how far it still has to drive (`milesToNextStop` under `truck`) and whether it is off its route. Either `truck` or its miles can be null: then it isn't known. The miles are from where the truck was at `recordedAt`, so say when that was if it is old. It has no drive times: miles left are a reason to ask about an ETA, not an ETA.
 3. Record what you learn with `checkCalls.create` on the trip: `status`, `location`, `eta` for the next stop and `notes` in the driver's words. A delay needs `delayReason`.
    With tracking on, what you record here and on the stops is what the customer sees, and may be emailed to them at once.
 4. Arrivals and departures go on the stop (`trips.updateStop`), as local time there. An earlier stop has to be departed or skipped first. A time marked `geofence` came from the truck itself: don't overwrite it with a guess.

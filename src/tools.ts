@@ -127,7 +127,7 @@ function schemaOf(operation: Operation, files: FileAccess) {
 /** What this server does differently with an answer that holds lines for a map. */
 const aboutLines = ({ lines }: Operation) =>
   lines.length
-    ? `The lines themselves are long lists of coordinates and are left out; to draw them, name them in "fields" (${lines.join(", ")}). When attribution isn't null, show it with what you tell of the route.`
+    ? `The lines themselves are long lists of coordinates and are left out; to draw them, name them in "fields" (${lines.join(", ")}) beside the others you need. When attribution isn't null, show it with what you tell of the route.`
     : "";
 
 const describe = (operation: Operation) =>

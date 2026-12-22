@@ -66,16 +66,23 @@ export function jsonResult(
   fields?: readonly string[],
 ): ToolResult {
   if (answer.kind === "empty") return text(`${operation.id}: done.`);
-  const whole = answer.value as { items?: unknown; attribution?: unknown };
-  // The map's makers are to be credited wherever their route is shown.
-  const wanted = fields?.length && whole.attribution ? [...fields, "attribution"] : fields;
+  const whole = answer.value as { items?: unknown; attribution?: unknown } | null;
+  const named = operation.lines.filter((l) => fields?.some((f) => f === l || f.startsWith(`${l}.`)));
+  const wanted = fields?.length
+    ? [
+        ...fields,
+        // What a line is, a road or a guess, is said beside it.
+        ...named.map((l) => l.split(".").slice(0, -1).join(".")).filter(Boolean),
+        // The map's makers are to be credited wherever their route is shown.
+        ...(whole?.attribution ? ["attribution"] : []),
+      ]
+    : undefined;
   let value: unknown = !wanted?.length
     ? whole
     : operation.listed
-      ? { ...whole, items: pick(whole.items, wanted) }
+      ? { ...whole, items: pick(whole?.items, wanted) }
       : pick(whole, wanted);
   const inRecord = (line: string) => [...(operation.listed ? ["items"] : []), ...line.split(".")];
-  const named = operation.lines.filter((l) => fields?.some((f) => f === l || f.startsWith(`${l}.`)));
   for (const line of operation.lines)
     if (!named.includes(line)) value = at(value, inRecord(line), () => undefined);
   const said = JSON.stringify(value);

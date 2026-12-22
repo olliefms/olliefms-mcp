@@ -89,8 +89,22 @@ describe("a route", () => {
     expect(JSON.parse(said(["legs"])[0] as string).legs).toEqual([short, short]);
     const few = { ...value, legs: [{ ...leg, driven: null, ahead: line(3) }] };
     expect(JSON.parse(said(["legs.driven", "legs.ahead"], few)[0] as string).legs).toEqual([
-      { driven: null, ahead: line(3) },
+      { stopId: "s1", miles: 212.4, driven: null, ahead: line(3) },
     ]);
+  });
+
+  it("says beside a line whether it is a road or a guess", () => {
+    const guess = { ...leg, kind: "straight", issue: "no_route", ahead: line(2) };
+    const [one] = JSON.parse(said(["legs.ahead"], { ...value, legs: [guess] })[0] as string).legs;
+    expect(one).toEqual({ stopId: "s1", miles: 212.4, kind: "straight", issue: "no_route", ahead: line(2) });
+  });
+
+  it("changes nothing for an answer without lines", () => {
+    const plain = { kind: "json", value: { id: "1", legs: [{ ahead: line(2) }] } } as const;
+    const [content] = jsonResult(operation("trips.get"), plain).content;
+    expect(content).toMatchObject({ text: JSON.stringify(plain.value) });
+    const nothing = jsonResult(operation("trips.get"), { kind: "json", value: null }, ["status"]);
+    expect(nothing.content).toEqual([{ type: "text", text: "null" }]);
   });
 
   it("always comes with its credit", () => {
