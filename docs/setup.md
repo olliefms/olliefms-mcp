@@ -1,0 +1,147 @@
+# Set it up
+
+For whoever runs the OllieFMS server. People then connect their agents with [connect.md](connect.md).
+
+There are two ways to run it. **Beside the server**, one copy serves everyone, including agents in the cloud.
+**On one computer**, a person's own program starts it: see [On one computer](#on-one-computer).
+
+## Beside the server
+
+It answers on the same address as OllieFMS, at `/mcp`. It has to: people sign in to OllieFMS for one address, and
+a token is only good there. A separate host name does not work.
+
+### 1. Run it
+
+```sh
+docker build -t olliefms-mcp .
+docker run -d --name olliefms-mcp -p 127.0.0.1:3100:3100 -e OLLIE_URL=https://fleet.example.com olliefms-mcp
+```
+
+Apple's `container` takes the same arguments. Without a container, with Node 22 or newer:
+
+```sh
+npm ci && npm run build
+OLLIE_URL=https://fleet.example.com npm start
+```
+
+It keeps nothing on disk and needs no database.
+
+### 2. Send it its addresses
+
+The proxy in front of OllieFMS sends two paths here, and the rest where they go now.
+
+Caddy:
+
+```
+fleet.example.com {
+	@mcp path /mcp /mcp/* /.well-known/oauth-protected-resource/mcp
+	reverse_proxy @mcp 127.0.0.1:3100
+	reverse_proxy 127.0.0.1:3000
+}
+```
+
+nginx, inside the `server` block:
+
+```
+location ~ ^(/mcp(/.*)?|/\.well-known/oauth-protected-resource/mcp)$ {
+    proxy_pass http://127.0.0.1:3100;
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_buffering off;             # events are a long-lived stream
+    proxy_buffer_size 16k;           # the sign-in answer lists every scope
+    proxy_read_timeout 300s;
+    client_max_body_size 26m;        # a little over MCP_UPLOAD_MAX_MB
+}
+```
+
+Agents in the cloud, such as Claude's and ChatGPT's apps, reach it from the internet, so the address needs https
+and to be reachable from there.
+
+Check it:
+
+```sh
+curl https://fleet.example.com/mcp/health                                   # {"status":"ok"}
+curl https://fleet.example.com/.well-known/oauth-protected-resource/mcp     # "resource" is your address
+```
+
+### 3. Let programs sign people in
+
+Each program is a client of OllieFMS's own sign-in. Register the ones you allow, on the server:
+
+```sh
+# Claude on the web, desktop and phone
+olliefms idp client add --name "Claude" --public --redirect-uri https://claude.ai/api/mcp/auth_callback
+
+# Claude Code
+olliefms idp client add --name "Claude Code" --public --redirect-uri http://localhost:8765/callback
+
+# ChatGPT: copy the exact address its connection page shows
+olliefms idp client add --name "ChatGPT" --public --redirect-uri https://chatgpt.com/connector_platform_oauth_redirect
+```
+
+Each prints a client id. Give it to the people who connect that program: it is not a secret. The first time, the
+person signs in and is asked whether the program may act for them. To limit what a program may ever do, whoever
+uses it, add `--scope`, such as `--scope loads:read --scope trips:read`. To stop one for everybody, use
+`olliefms idp client disable <client>`.
+
+Leave out `--first-party`: it skips the question.
+
+Or let programs register themselves with the server's `IDP_DCR=on` and `IDP_DCR_SCOPES`. A program that did so can
+never manage users, devices or webhooks. The server's README explains the limits. With an external identity
+provider, register the clients there.
+
+> **Known limit.** Claude's web, desktop and phone apps need the server to accept `<your address>/mcp` as a name
+> for itself. Servers that don't yet serve their own `/.well-known/oauth-protected-resource/mcp` work with programs
+> that follow the standard more loosely, such as Claude Code.
+
+## Settings
+
+All are environment variables. An unknown `MCP_` name stops it from starting.
+
+| Name | Default | |
+| --- | --- | --- |
+| `OLLIE_URL` | required | The address people open OllieFMS at, with no path. The same as the server's `API_RESOURCE` (its `PUBLIC_BASE_URL` when unset) |
+| `OLLIE_INTERNAL_URL` | `OLLIE_URL` | Where this server reaches OllieFMS, such as `http://olliefms:3000` on a private network. Plain http there is only as private as that network |
+| `MCP_HOST` | `127.0.0.1` | The address to listen on. The container uses `0.0.0.0` |
+| `MCP_PORT` | `3100` | |
+| `MCP_TOOLS` | `common` | `common`: about 25 tools, with the rest found by name. `all`: a tool for each operation, for programs that search tools themselves. That is some 370, too many for most |
+| `MCP_CREDENTIAL_TOOLS` | `off` | `on` also offers the operations that take or give out passwords and secrets: setting a password, registering a client or a tablet, creating a webhook, mail server settings. What passes through an agent stays in its history, often on someone else's computers |
+| `MCP_WEBHOOKS` | `on` | Lets an agent have events sent to an https address of its own. The address is checked first, and private networks are refused. `off` leaves following by stream and by polling |
+| `MCP_ALLOWED_ORIGINS` | none | Other sites whose pages may call this server from a browser, separated by commas |
+| `MCP_UPLOAD_MAX_MB` | `25` | The largest upload by link. Keep it the same as the server's `DOCUMENT_MAX_MB` |
+| `MCP_WEBHOOK_TEST_ORIGINS` | none | For development only: addresses exempt from the https and private-network rules |
+
+## What to know
+
+- **Access follows the account.** A changed role or a disabled account counts at once for every call. A signed-in
+  program loses access when its token ends, 15 minutes by default.
+- **It is recorded as the person.** The server's history shows the person, not which program they used.
+- **Run one copy.** Upload links and event subscriptions are kept in memory. A restart ends open links; programs
+  renew their subscriptions and carry on from where they were.
+- **Events and links use the person's last token.** When it ends, events wait, and nothing is lost, until the
+  program signs in afresh.
+- **Upgrades.** It reads the server's operations again every ten minutes, so upgrade in any order.
+- **Its log** has problems only: no tokens, links or records.
+
+## On one computer
+
+For a program that can't reach the server from the cloud, or a script. The program starts it and talks to it
+directly. It needs Node 22 or newer and a build (`npm ci && npm run build`).
+
+As a person: register a client once on the server, then sign in on the computer.
+
+```sh
+olliefms idp client add --name "MCP on a computer" --public --redirect-uri http://127.0.0.1:8765/callback   # on the server
+
+export OLLIE_URL=https://fleet.example.com OLLIE_CLIENT_ID=<the client id>
+node dist/cli.js login
+```
+
+The sign-in is kept in `~/.config/olliefms-mcp`, readable only by that user of the computer. `logout` ends it.
+
+As a service account, for an agent of its own that isn't a person: create one with only the scopes it needs, on
+the app's Settings page or with the server's CLI, and set `OLLIE_CLIENT_ID` and `OLLIE_CLIENT_SECRET`. No login is
+needed.
+
+Then have the program run `node /path/to/olliefms-mcp/dist/cli.js stdio` with those variables. Of the settings
+above, `OLLIE_URL`, `OLLIE_INTERNAL_URL`, `MCP_TOOLS` and `MCP_CREDENTIAL_TOOLS` count here.

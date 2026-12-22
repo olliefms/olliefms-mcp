@@ -1,0 +1,75 @@
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npm audit --omit=dev --audit-level=high
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+
+  # Agents against the server version in integration/server-version.
+  integration:
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: pgvector/pgvector:pg17
+        env: { POSTGRES_USER: olliefms, POSTGRES_PASSWORD: olliefms, POSTGRES_DB: olliefms }
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U olliefms" --health-interval 2s --health-retries 30
+    env:
+      SERVER_DIR: ${{ github.workspace }}/server
+    steps:
+      - uses: actions/checkout@v7
+      - id: server
+        run: echo "commit=$(cat integration/server-version)" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v7
+        with:
+          repository: olliefms/olliefms-server
+          ref: ${{ steps.server.outputs.commit }}
+          path: server
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            server/package-lock.json
+      - run: npm ci
+      - run: npm ci
+        working-directory: server
+      - name: Start the server
+        run: |
+          ./integration/server.sh > server.log 2>&1 &
+          for _ in $(seq 60); do curl -sf localhost:3001/v1/system/health && exit 0; sleep 1; done
+          cat server.log; exit 1
+      - name: The operations tested against are the server's own
+        run: diff <(jq -S .paths server/openapi.json) <(jq -S .paths test/openapi.json)
+      - run: npm run test:integration
+      - run: cat server.log
+        if: failure()
+
+  image:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker build -t olliefms-mcp:ci .
+      - name: It starts and answers with nothing but its settings
+        run: |
+          docker run -d --name mcp -p 3100:3100 --read-only --cap-drop ALL \
+            -e OLLIE_URL=http://localhost:3000 olliefms-mcp:ci
+          for _ in $(seq 20); do curl -sf localhost:3100/mcp/health && break; sleep 1; done
+          curl -sf localhost:3100/mcp/server-card | grep -q http://localhost:3000/mcp || { docker logs mcp; exit 1; }
