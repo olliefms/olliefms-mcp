@@ -1,11 +1,28 @@
 # OllieFMS MCP server
 
-Connects your own agents and bots to [OllieFMS](https://github.com/olliefms/olliefms-server) over the
-[Model Context Protocol](https://modelcontextprotocol.io). An agent signs in as you and can do what you can do,
-no more.
+Connect your own agent to [OllieFMS](https://github.com/olliefms/olliefms-server): Claude, ChatGPT, or anything
+else that speaks the [Model Context Protocol](https://modelcontextprotocol.io). It acts as you. It can do what your
+account can do in the app, nothing more, and what it does is recorded as yours.
 
-Being built: there is nothing to run yet.
+- **Everything the app can do.** Every operation of the server's API that you may use, from booking a load to
+  closing the month. An upgraded server's new operations appear by themselves.
+- **Skills.** Step-by-step guides an agent loads for common jobs: a load from a rate confirmation, planning and
+  dispatching a trip, check calls, invoicing, collections, driver pay, month end, IFTA, maintenance.
+- **Events.** An agent can be told when something happens, such as a truck running late or a document arriving,
+  instead of asking over and over.
+- **Files.** Photos and papers go in and out, in the conversation or by a short-lived link.
+- **Safe to approve.** Reading, changing, and what can't be taken back are separate tools, so your program can ask
+  you about the last kind and let the first run. Passwords and secrets stay out of conversations.
 
-## License
+## Start
 
-AGPL-3.0-only. Copyright (C) 2026 OG Holdings US, Inc. See [COPYRIGHT](COPYRIGHT) and [LICENSE](LICENSE).
+- [Set it up beside your server](docs/setup.md)
+- [Connect an agent](docs/connect.md)
+- [Work on it](CONTRIBUTING.md)
+
+**Status:** early. It needs an OllieFMS server of version 3.
+
+## Licence
+
+Copyright © 2026 OG Holdings US, Inc. Free software under the [GNU AGPL, version 3](LICENSE). The licence puts no
+conditions on the agents you connect. [TRADEMARKS.md](TRADEMARKS.md) covers the name.

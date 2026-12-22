@@ -1,0 +1,50 @@
+# Connect an agent
+
+Your administrator gives you the address, such as `https://fleet.example.com/mcp`, and a client id for your
+program. You sign in with your own OllieFMS account.
+
+**Claude (web, desktop, phone):** Customize, Connectors, add a custom connector. Enter the address, and the client
+id under the advanced settings. Leave the secret empty. Then connect and sign in.
+
+**Claude Code:**
+
+```sh
+claude mcp add --transport http --client-id <client id> --callback-port 8765 ollie https://fleet.example.com/mcp
+claude mcp login ollie
+```
+
+**ChatGPT:** with developer mode on, add a connector with the address, choose OAuth, and enter the client id.
+
+**On your own computer,** when the server can't be reached from the internet: see
+[On one computer](setup.md#on-one-computer).
+
+## What to ask
+
+- "What needs my attention today?"
+- "Here is a rate confirmation. Set the load up." It reads the paper, finds or adds the customer and the
+  facilities, creates the load and attaches the paper.
+- "Who can cover the Memphis load on Monday, with the hours to do it?"
+- "What can we invoice?"
+- "Tell me when a truck is running late." Your program has to support MCP events.
+
+## What it can do
+
+What you can do in OllieFMS. If it says you may not do something, your account can't either: an administrator can
+change that. Passwords, secrets and mail server settings are kept out of conversations, so those stay in the app.
+
+Its tools come in three kinds, so your program can treat them differently:
+
+- **Reading** changes nothing. It is safe to always allow.
+- **Changes** add or alter a record, and can be put right afterwards. On a load with customer tracking switched on,
+  a dispatch, a check call or a stop's time is also shown, and may be emailed, to the customer.
+- **Lasting changes** delete, cancel, send something to people outside, choose who is
+  kept informed, move money, or change who has access. Keep
+  these on "ask me".
+
+Watch what it does, as you would a new hire. Papers and notes come from other people, and one could contain words
+meant to mislead an agent. It is told to ignore those, but the last look at a payment or an email should be yours.
+
+## To stop it
+
+Remove the connector in your program. For a program you no longer have, ask your administrator to sign you out
+everywhere in OllieFMS.

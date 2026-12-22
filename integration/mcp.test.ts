@@ -1,0 +1,360 @@
+// Agents against a real OllieFMS, through the proxy, as their programs connect.
+import { createServer } from "node:http";
+import {
+  Client,
+  type OAuthClientInformationContext,
+  type OAuthClientProvider,
+  StreamableHTTPClientTransport,
+  UnauthorizedError,
+} from "@modelcontextprotocol/client";
+import { EventsClientExtension } from "@modelcontextprotocol/client/ext/events";
+import { SkillsClient } from "@modelcontextprotocol/client/ext/skills";
+import type { OllieClient } from "@olliefms/sdk";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { api, browse, connect, PUBLIC, signIn, startWorld, use } from "./world.js";
+
+const PNG = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+  "base64",
+);
+const run = Date.now().toString(36);
+const HOOK_PORT = 3190;
+
+let world: Awaited<ReturnType<typeof startWorld>>;
+let token: string;
+let ollie: OllieClient;
+let owner: Client;
+let driverToken: string;
+let driver: Client;
+let loadId: string;
+
+beforeAll(async () => {
+  world = await startWorld({ OLLIE_MCP_WEBHOOK_TEST_ORIGINS: `http://127.0.0.1:${HOOK_PORT}` });
+  token = await signIn("owner", "mcp-integration-owner");
+  ollie = api(token);
+  owner = await connect(token);
+  await ollie.idp.users.create({
+    username: `driver-${run}`,
+    displayName: "Dee Driver",
+    roles: ["driver"],
+    password: `correct-horse-${run}`,
+  });
+  driverToken = await signIn(`driver-${run}`, `correct-horse-${run}`);
+  driver = await connect(driverToken);
+});
+afterAll(async () => {
+  await Promise.all([owner?.close(), driver?.close()]);
+  await world?.stop();
+});
+
+describe("signing in", () => {
+  it("sends a program to OllieFMS's own sign-in, and works with what it brings back", async () => {
+    let sentTo: URL | undefined;
+    let tokens: Awaited<ReturnType<OAuthClientProvider["tokens"]>>;
+    let verifier = "";
+    let discovery: ReturnType<NonNullable<OAuthClientProvider["discoveryState"]>>;
+    const provider: OAuthClientProvider = {
+      redirectUrl: "http://localhost:8765/callback",
+      clientMetadata: { client_name: "Test agent", redirect_uris: ["http://localhost:8765/callback"] },
+      clientInformation: (_: OAuthClientInformationContext | undefined) => ({ client_id: "agent" }),
+      tokens: () => tokens,
+      saveTokens: (t) => {
+        tokens = t;
+      },
+      redirectToAuthorization: (url) => {
+        sentTo = url;
+      },
+      saveCodeVerifier: (v) => {
+        verifier = v;
+      },
+      codeVerifier: () => verifier,
+      saveDiscoveryState: (s) => {
+        discovery = s;
+      },
+      discoveryState: () => discovery,
+    };
+    const url = new URL(`${PUBLIC}/mcp`);
+    const first = new StreamableHTTPClientTransport(url, { authProvider: provider });
+    await expect(new Client({ name: "agent", version: "1" }).connect(first)).rejects.toThrow(
+      UnauthorizedError,
+    );
+    expect(sentTo?.origin).toBe(PUBLIC);
+    const back = await browse(sentTo?.href ?? "", "owner", "mcp-integration-owner");
+    await first.finishAuth(new URL(back).searchParams);
+    const client = new Client({ name: "agent", version: "1" });
+    await client.connect(new StreamableHTTPClientTransport(url, { authProvider: provider }));
+    expect((await use(client, "loads_list")).json()).toHaveProperty("items");
+    await client.close();
+  });
+
+  it("refuses a bad token, and says where to get a good one", async () => {
+    const response = await fetch(`${PUBLIC}/mcp`, {
+      method: "POST",
+      headers: { authorization: "Bearer nope" },
+    });
+    expect(response.status).toBe(401);
+    expect(response.headers.get("www-authenticate")).toContain(
+      `resource_metadata="${PUBLIC}/.well-known/oauth-protected-resource/mcp"`,
+    );
+    expect(response.headers.get("www-authenticate")).toMatch(/scope="[^"]*olliefms:loads:write/);
+  });
+
+  it("describes itself to anyone who asks", async () => {
+    const card = (await (await fetch(`${PUBLIC}/mcp/server-card`)).json()) as { remotes: unknown[] };
+    expect(card.remotes).toEqual([{ type: "streamable-http", url: `${PUBLIC}/mcp` }]);
+  });
+
+  it("refuses a page on another site", async () => {
+    const response = await fetch(`${PUBLIC}/mcp`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${token}`, origin: "https://evil.example" },
+    });
+    expect(response.status).toBe(403);
+  });
+});
+
+describe("privileges", () => {
+  const names = async (client: Client) => (await client.listTools()).tools.map((t) => t.name);
+
+  it("offers each person what they may do, and nothing else", async () => {
+    expect(await names(owner)).toEqual(
+      expect.arrayContaining(["loads_create", "trips_dispatch", "make_change"]),
+    );
+    const own = await names(driver);
+    expect(own).toContain("loads_list");
+    expect(own).not.toContain("loads_create");
+    const refused = await use(driver, "make_change", {
+      operation: "loads.create",
+      input: { customerId: "x" },
+    });
+    expect(refused.failed).toBe(true);
+    expect(refused.text).toContain("Dee Driver may not use loads.create");
+  });
+
+  it("says who the agent acts as, and shows a driver no office skills", async () => {
+    expect(driver.getInstructions()).toContain("You act as Dee Driver");
+    const listed = async (client: Client) =>
+      (await new SkillsClient(client).list()).skills.map((s) => String(s.frontmatter.name));
+    expect(await listed(owner)).toContain("load-from-rate-confirmation");
+    expect(await listed(driver)).not.toContain("load-from-rate-confirmation");
+  });
+
+  it("reads every list and report the owner can", async () => {
+    const found = await use(owner, "find_operations", { query: "", area: "loads" });
+    expect(found.text).toContain("loads.list (read_data)");
+    const spec = (await (await fetch(`${PUBLIC}/openapi.json`)).json()) as {
+      paths: Record<string, { get?: { operationId: string; parameters?: { required?: boolean }[] } }>;
+    };
+    const ids = Object.values(spec.paths)
+      .map((p) => p.get)
+      .filter((o) => o && !o.parameters?.some((p) => p.required))
+      .map((o) => o?.operationId as string);
+    const failures: string[] = [];
+    for (const id of ids) {
+      const { failed, text } = await use(owner, "read_data", { operation: id });
+      if (failed) failures.push(text.split("\n")[0] ?? "");
+    }
+    // What a new installation can't answer yet, and what isn't an agent's to ask.
+    const expected =
+      /^There is no operation|not available here|may not use|\(404 not-found\)|\(409 books-not-open\)|^positions\.list was/;
+    expect(failures.filter((f) => !expected.test(f))).toEqual([]);
+    expect(failures.length).toBeLessThan(ids.length / 3);
+  });
+});
+
+describe("a day's work", () => {
+  it("books a load, puts it on a truck and dispatches it", async () => {
+    const make = async (operation: string, input: object) => {
+      const made = await use(owner, "make_change", { operation, input });
+      expect(made.failed, made.text).toBe(false);
+      return made.json().id as string;
+    };
+    const customerId = await make("customers.create", { name: `Acme ${run}` });
+    const address = { line1: "1 Main St", city: "Memphis", state: "TN", postalCode: "38103" };
+    const facility = (name: string) =>
+      make("facilities.create", {
+        name: `${name} ${run}`,
+        address,
+        lat: 35.14,
+        lng: -90.05,
+        timezone: "America/Chicago",
+      });
+    const [from, to] = [await facility("Shipper"), await facility("Receiver")];
+    const driverId = await make("drivers.create", { name: "Dee Driver" });
+    const truckId = await make("trucks.create", { unitNumber: `T-${run}` });
+
+    const load = await use(owner, "loads_create", {
+      customerId,
+      customerRef: "RC-1",
+      stops: [
+        {
+          type: "pickup",
+          facilityId: from,
+          appointmentKind: "appointment",
+          appointmentStart: "2027-01-04T08:00",
+        },
+        {
+          type: "delivery",
+          facilityId: to,
+          appointmentKind: "appointment",
+          appointmentStart: "2027-01-04T15:00",
+        },
+      ],
+      rateItems: [{ type: "linehaul", amount: 900 }],
+    });
+    expect(load.failed, load.text).toBe(false);
+    loadId = load.json().id;
+    const stops = (load.json().stops as { id: string }[]).map((s) => ({ loadStopId: s.id }));
+    const trip = await use(owner, "trips_create", { truckId, driverId, stops });
+    expect(trip.failed, trip.text).toBe(false);
+    const sent = await use(owner, "trips_dispatch", { id: trip.json().id });
+    expect(sent.failed, sent.text).toBe(false);
+    const found = await use(owner, "loads_list", { q: "RC-1", fields: ["loadNumber", "customer.name"] });
+    expect(found.json().items.at(-1)).toEqual({
+      id: loadId,
+      loadNumber: load.json().loadNumber,
+      customer: { id: customerId, name: `Acme ${run}` },
+    });
+  });
+
+  it("explains a mistake so that it can be mended", async () => {
+    const wrong = await use(owner, "loads_create", { customer: "Acme", stopz: [] });
+    expect(wrong.failed).toBe(true);
+    expect(wrong.text).toContain("Did you mean customerId");
+    const early = await use(owner, "make_lasting_change", {
+      operation: "invoices.create",
+      input: { loadId },
+    });
+    expect(early.text).toContain("409 load-not-delivered");
+    const sneaky = await use(owner, "read_data", { operation: "loads.delete", input: { id: loadId } });
+    expect(sneaky.text).toBe("Nothing was done: loads.delete is run with make_lasting_change.");
+  });
+
+  it("does a repeated call once", async () => {
+    const input = { name: `Once ${run}`, idempotencyKey: `once-${run}` };
+    const [a, b] = [
+      await use(owner, "make_change", { operation: "customers.create", input }),
+      await use(owner, "make_change", { operation: "customers.create", input }),
+    ];
+    expect(a.json().id).toBe(b.json().id);
+  });
+});
+
+describe("documents", () => {
+  const input = () => ({ type: "bol", links: [{ kind: "load", id: loadId }] });
+
+  it("adds one from the conversation and shows its page", async () => {
+    const files = [{ name: "bol.png", base64: PNG.toString("base64") }];
+    const added = await use(owner, "make_change", {
+      operation: "documents.create",
+      input: { ...input(), files },
+    });
+    expect(added.failed, added.text).toBe(false);
+    const page = await use(owner, "read_data", {
+      operation: "documents.pageContent",
+      input: { id: added.json().id, page: 1 },
+    });
+    expect(page.content[0]).toMatchObject({ type: "image", mimeType: "image/png" });
+  });
+
+  it("gives a link the person can upload through, once", async () => {
+    const asked = await use(owner, "make_change", { operation: "documents.create", input: input() });
+    const link = /http\S+/.exec(asked.text)?.[0] ?? "";
+    const page = await fetch(link, { headers: { accept: "text/html" } });
+    expect(await page.text()).toContain('type="file"');
+    const form = new FormData();
+    form.append("page", new Blob([PNG], { type: "image/png" }), "photo.png");
+    const sent = await fetch(link, { method: "POST", body: form });
+    expect(sent.status, await sent.clone().text()).toBe(201);
+    expect(((await sent.json()) as { id: string }).id).toBeTruthy();
+    expect((await fetch(link)).status).toBe(404);
+  });
+
+  it("hands over a PDF by link", async () => {
+    const answer = await use(owner, "read_data", {
+      operation: "ifta.returns.pdf",
+      input: { quarter: "2026-Q3" },
+    });
+    if (answer.failed) throw new Error(answer.text);
+    const link = /http\S+/.exec(answer.text)?.[0] ?? "";
+    const file = await fetch(link);
+    expect(file.headers.get("content-disposition")).toMatch(/^attachment/);
+    expect(
+      Buffer.from(await file.arrayBuffer())
+        .subarray(0, 4)
+        .toString(),
+    ).toBe("%PDF");
+    const uri = String(answer.content[1]?.uri);
+    const [read] = (await owner.readResource({ uri })).contents as { blob?: string }[];
+    expect(
+      Buffer.from(read?.blob ?? "", "base64")
+        .subarray(0, 4)
+        .toString(),
+    ).toBe("%PDF");
+    await expect(driver.readResource({ uri })).rejects.toThrow();
+  });
+});
+
+describe("events", () => {
+  async function follow(extension: EventsClientExtension) {
+    const client = new Client(
+      { name: "follower", version: "1" },
+      { versionNegotiation: { mode: "auto" }, extensions: [extension] },
+    );
+    await client.connect(
+      new StreamableHTTPClientTransport(new URL(`${PUBLIC}/mcp`), {
+        requestInit: { headers: { authorization: `Bearer ${token}` } },
+      }),
+    );
+    return client;
+  }
+  const change = (notes: string) => ollie.loads.update(loadId, { notes });
+
+  it.each(["push", "poll"] as const)("tells a follower of a change by %s", async (delivery) => {
+    const events = new EventsClientExtension();
+    const client = await follow(events);
+    const subscription = await events.subscribe({
+      name: "record.changed",
+      arguments: { kinds: ["load"], includeOwn: true },
+      delivery,
+    });
+    await change(`by ${delivery}`);
+    for await (const event of subscription) {
+      expect(event.data).toMatchObject({ type: "load.updated", recordId: loadId, byYou: true });
+      expect(event.data.details).toMatchObject({ after: { notes: `by ${delivery}` } });
+      break;
+    }
+    await client.close();
+  });
+
+  it("calls a webhook, and leaves out the person's own changes unless asked", async () => {
+    const events = new EventsClientExtension({ webhook: { url: `http://127.0.0.1:${HOOK_PORT}/hook` } });
+    const receive = events.createWebhookHandler();
+    const { toNodeHandler } = await import("@modelcontextprotocol/node");
+    const node = toNodeHandler({ fetch: (request) => receive(request) });
+    const hook = createServer((req, res) => void node(req, res));
+    await new Promise<void>((resolve) => hook.listen(HOOK_PORT, "127.0.0.1", resolve));
+    const client = await follow(events);
+    const loud = await events.subscribe({ name: "record.changed", arguments: { includeOwn: true } });
+    const quiet = await events.subscribe({ name: "record.changed", arguments: {} });
+    expect(loud.deliveryMode).toBe("webhook");
+    let heard = 0;
+    void (async () => {
+      for await (const _ of quiet) heard += 1;
+    })().catch(() => {});
+    await change("by webhook");
+    for await (const event of loud) {
+      expect(event.data).toMatchObject({ type: "load.updated" });
+      break;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 6_000));
+    expect(heard).toBe(0);
+    await client.close();
+    hook.closeAllConnections();
+    hook.close();
+  });
+});
+
+it("ran without a complaint in the log", () => {
+  expect(world.problems).toEqual([]);
+});

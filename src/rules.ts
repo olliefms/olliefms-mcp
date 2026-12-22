@@ -1,0 +1,83 @@
+import type { Operation, Risk, Schema } from "./operations.js";
+
+// What an operation's last word says it does. Anything here reaches people outside, moves money, changes who has
+// access, or takes something away, so a host should ask before each one. A record that only grows, such as a check
+// call or a note, is a plain change.
+const LASTING =
+  /^(delete|remove|void|cancel|archive|revoke|disable|enable|suspend|disconnect|clear(?!BankItems)|purge|pay|refund|send|submit|file|fund|close(?!Checklist)|approve|reconcile|signOut|setRoles|setScopes|setPassword|issueLink|rotateSecret|ping|test)/i;
+const LASTING_IDS = new Set([
+  // Issuing takes a number for good.
+  "invoices.create",
+  "accounting.openBooks",
+  "accounting.createExport",
+  "compliance.certificates.request",
+  "customers.createStatement",
+  "idp.users.create",
+  // Who hears about a load, a customer or the company, from then on.
+  "brand.update",
+  "tracking.contactCreate",
+  "tracking.customerUpdate",
+  "tracking.linkCreate",
+  "tracking.linkUpdate",
+  "tracking.update",
+  "tracking.webhookUpdate",
+  "webhooks.retryDelivery",
+  "webhooks.update",
+  "instance.tenants.create",
+  "modules.connect",
+  "tracking.linkSend",
+  "tracking.linkRevoke",
+  "tracking.webhookDelete",
+  "tracking.loadWebhookDelete",
+  "tracking.contactArchive",
+  "trips.correctPay",
+  "users.deleteCredential",
+  "webhooks.adminDisable",
+]);
+// These use DELETE to put something back.
+const RESTORES = /^(reinstate|reopen|undispatch|resume|unsuppress)$/;
+// These ask a question with a POST.
+const ASKS = new Set(["accounting.previewBankImport", "hos.plan", "payments.match"]);
+
+export function riskOf(id: string, method: string): Risk {
+  if (method === "get" || ASKS.has(id)) return "read";
+  const verb = id.split(".").pop() ?? id;
+  if (RESTORES.test(verb)) return "change";
+  return method === "delete" || LASTING.test(verb) || LASTING_IDS.has(id) ? "lasting" : "change";
+}
+
+// A tenant's own keys and passwords. What an agent reads or writes stays in its conversation, and often on
+// somebody else's computer, so a secret does not belong there.
+const SECRET_IDS = new Set([
+  "devices.enrol",
+  "devices.rotateSecret",
+  "idp.clients.create",
+  "idp.clients.rotateSecret",
+  "idp.users.issueLink",
+  "idp.users.setPassword",
+  "modules.settings.put",
+  "tracking.webhookCreate",
+  "tracking.webhookRotate",
+  "webhooks.create",
+  "webhooks.rotateSecret",
+]);
+const takesSecret = (input: Schema) =>
+  Object.keys(input.properties ?? {}).some((name) => /^(password|secret|clientSecret)$/.test(name));
+const givesSecret = (operation: Operation) =>
+  operation.risk !== "read" &&
+  operation.answerFields.some((name) => /^(secret|clientSecret|password)$/.test(name));
+
+/** Why an operation is not offered at all, or null when it is. */
+export function forbiddenHere(operation: Operation, options: { credentials: boolean }): string | null {
+  const { id } = operation;
+  if (id.startsWith("push.")) return "It is for a browser's own push notifications.";
+  if (id === "system.actions") return "It describes this API to programs.";
+  // A person can be made without a password, and sent a link to choose one from the app.
+  if (id === "idp.users.create" && !options.credentials) {
+    delete operation.input.properties?.password;
+    return null;
+  }
+  if (!options.credentials && (SECRET_IDS.has(id) || takesSecret(operation.input) || givesSecret(operation)))
+    return "It takes or gives out a password or a secret, which should not pass through an agent's conversation. Do it in the OllieFMS app.";
+  return null;
+}

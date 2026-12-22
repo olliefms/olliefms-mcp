@@ -1,0 +1,226 @@
+import { forbiddenHere, riskOf } from "./rules.js";
+
+/** A JSON Schema, as the server's OpenAPI document writes it. */
+export type Schema = {
+  type?: string | string[];
+  properties?: Record<string, Schema>;
+  required?: string[];
+  items?: Schema;
+  description?: string;
+  enum?: unknown[];
+  $ref?: string;
+  [key: string]: unknown;
+};
+
+/** What a call does: only reads, changes something, or does what can't simply be taken back. */
+export type Risk = "read" | "change" | "lasting";
+
+/** One operation of the server's API, as an agent sees it. */
+export interface Operation {
+  /** Such as `loads.create`. */
+  id: string;
+  method: string;
+  path: string;
+  section: string;
+  summary: string;
+  description: string;
+  /** Any one of these admits a caller. Empty: signing in is enough. */
+  scopes: string[];
+  risk: Risk;
+  /** Every input under one roof: the path's, the query's and the body's. */
+  input: Schema;
+  pathParams: string[];
+  queryParams: string[];
+  body: "none" | "json" | "multipart" | "file";
+  /** The body's fields sit beside the others, unless the body is not a plain object: then it is `body`. */
+  bodyFields: string[] | null;
+  bodyRequired: boolean;
+  /** The media types a `file` body may have. */
+  fileTypes: string[];
+  answer: "json" | "file" | "empty";
+  /** The names in the answer, or in each item of a list. */
+  answerFields: string[];
+  paged: boolean;
+  /** The answer holds its records under `items`. */
+  listed: boolean;
+  /** Takes an Idempotency-Key. */
+  repeatable: boolean;
+}
+
+type Media = Record<string, { schema?: Schema }>;
+type RawParameter = { name: string; in: string; required?: boolean; description?: string; schema?: Schema };
+type RawOperation = {
+  operationId?: string;
+  summary?: string;
+  description?: string;
+  tags?: string[];
+  parameters?: RawParameter[];
+  requestBody?: { required?: boolean; content: Media };
+  responses?: Record<string, { description?: string; content?: Media }>;
+  "x-required-scopes"?: string[];
+};
+export type OpenApi = {
+  paths: Record<string, Record<string, unknown>>;
+  components?: { schemas?: Record<string, Schema> };
+  "x-scope-prefix"?: string;
+};
+
+const METHODS = ["get", "post", "put", "patch", "delete"];
+
+/** The names this server adds to an operation's own inputs. */
+export const EXTRA = { fields: "fields", key: "idempotencyKey", file: "base64", files: "files" } as const;
+
+/** Copies a schema with every reference written out, since many clients can't follow one. */
+function inline(schema: Schema, all: Record<string, Schema>, within: string[] = []): Schema {
+  if (schema.$ref) {
+    const name = schema.$ref.split("/").pop() ?? "";
+    const target = all[name];
+    // A schema that holds itself goes round once.
+    if (!target || within.includes(name))
+      return schema.description ? { description: schema.description } : {};
+    const { $ref: _, ...beside } = schema;
+    return { ...inline(target, all, [...within, name]), ...beside };
+  }
+  const copy = (value: unknown): unknown => {
+    if (Array.isArray(value)) return value.map(copy);
+    if (value && typeof value === "object") return inline(value as Schema, all, within);
+    return value;
+  };
+  return Object.fromEntries(Object.entries(schema).map(([key, value]) => [key, copy(value)]));
+}
+
+const isObject = (schema: Schema | undefined): schema is Schema & { properties: Record<string, Schema> } =>
+  schema?.properties !== undefined && (schema.type === "object" || schema.type === undefined);
+
+/** What an answer holds: a list's items, or the record itself. */
+function answerOf(schema: Schema | undefined): { fields: string[]; paged: boolean; listed: boolean } {
+  if (!schema) return { fields: [], paged: false, listed: false };
+  const items = schema.properties?.items?.items;
+  return {
+    fields: Object.keys((items ?? schema).properties ?? {}),
+    paged: schema.properties?.nextCursor !== undefined,
+    listed: items !== undefined,
+  };
+}
+
+const firstSentence = (text: string) => text.split(/(?<=\.)\s/)[0] ?? "";
+
+function compile(
+  path: string,
+  method: string,
+  raw: RawOperation,
+  prefix: string,
+  all: Record<string, Schema>,
+): Operation | null {
+  const id = raw.operationId;
+  const success = Object.entries(raw.responses ?? {}).find(([status]) => status.startsWith("2"))?.[1];
+  // A public operation is for somebody with no account: a customer's tracking page, a tablet's unlock.
+  if (!id || raw["x-required-scopes"] === undefined || success?.content?.["text/event-stream"]) return null;
+
+  const properties: Record<string, Schema> = {};
+  const required: string[] = [];
+  const named = (where: string) => (raw.parameters ?? []).filter((p) => p.in === where);
+  for (const p of [...named("path"), ...named("query")]) {
+    const schema = inline(p.schema ?? {}, all);
+    properties[p.name] = p.description ? { ...schema, description: p.description } : schema;
+    if (p.required || p.in === "path") required.push(p.name);
+  }
+
+  const content = raw.requestBody?.content ?? {};
+  const types = Object.keys(content);
+  const bodyRequired = raw.requestBody?.required ?? false;
+  let body: Operation["body"] = "none";
+  let bodyFields: string[] | null = [];
+  if (content["application/json"]) {
+    body = "json";
+    const schema = inline(content["application/json"].schema ?? {}, all);
+    const clash = isObject(schema) && Object.keys(schema.properties).some((name) => name in properties);
+    if (isObject(schema) && !clash) {
+      bodyFields = Object.keys(schema.properties);
+      Object.assign(properties, schema.properties);
+      if (bodyRequired) required.push(...(schema.required ?? []));
+    } else {
+      bodyFields = null;
+      properties.body = schema;
+      if (bodyRequired) required.push("body");
+    }
+  } else if (content["multipart/form-data"]) {
+    body = "multipart";
+    const metadata = inline(content["multipart/form-data"].schema?.properties?.metadata ?? {}, all);
+    bodyFields = Object.keys(metadata.properties ?? {});
+    Object.assign(properties, metadata.properties);
+    required.push(...(metadata.required ?? []));
+  } else if (types.length) {
+    body = "file";
+    properties[EXTRA.file] = { type: "string", description: `The file, base64: ${types.join(", ")}` };
+    if (bodyRequired) required.push(EXTRA.file);
+  }
+
+  const answerTypes = Object.keys(success?.content ?? {});
+  const json = success?.content?.["application/json"]?.schema;
+  const { fields, paged, listed } = answerOf(json && inline(json, all));
+  const description = raw.description ?? "";
+  const operation: Operation = {
+    id,
+    method: method.toUpperCase(),
+    path,
+    section: raw.tags?.[0] ?? "other",
+    summary: raw.summary ?? firstSentence(description) ?? id,
+    description,
+    scopes: raw["x-required-scopes"].map((s) => (s.startsWith(prefix) ? s.slice(prefix.length) : s)),
+    risk: riskOf(id, method),
+    input: { type: "object", properties, required: [...new Set(required)], additionalProperties: false },
+    pathParams: named("path").map((p) => p.name),
+    queryParams: named("query").map((p) => p.name),
+    body,
+    bodyFields,
+    bodyRequired,
+    fileTypes: body === "file" ? types : [],
+    // A read that names no JSON is a file, whether or not its type is written down.
+    answer: json ? "json" : answerTypes.length || method === "get" ? "file" : "empty",
+    answerFields: fields,
+    paged,
+    listed,
+    repeatable: named("header").some((p) => p.name.toLowerCase() === "idempotency-key"),
+  };
+  if (!operation.summary) operation.summary = id;
+  return operation;
+}
+
+/** The server's API, read from its own OpenAPI document. */
+export class Catalog {
+  readonly operations: ReadonlyMap<string, Operation>;
+  /** Left out on purpose, with what to say instead. */
+  readonly withheld: ReadonlyMap<string, string>;
+
+  constructor(doc: OpenApi, options: { credentials: boolean }) {
+    const operations = new Map<string, Operation>();
+    const withheld = new Map<string, string>();
+    for (const [path, item] of Object.entries(doc.paths)) {
+      for (const method of METHODS) {
+        if (!item[method]) continue;
+        const operation = compile(
+          path,
+          method,
+          item[method] as RawOperation,
+          doc["x-scope-prefix"] ?? "",
+          doc.components?.schemas ?? {},
+        );
+        if (!operation) continue;
+        const why = forbiddenHere(operation, options);
+        if (why) withheld.set(operation.id, why);
+        else operations.set(operation.id, operation);
+      }
+    }
+    this.operations = operations;
+    this.withheld = withheld;
+  }
+}
+
+/** Whether these scopes (without their prefix) admit a caller. A scope also satisfies its own `:self` form. */
+export function admits(held: ReadonlySet<string>, operation: Pick<Operation, "scopes">): boolean {
+  return (
+    operation.scopes.length === 0 ||
+    operation.scopes.some((s) => held.has(s) || (s.endsWith(":self") && held.has(s.slice(0, -5))))
+  );
+}
