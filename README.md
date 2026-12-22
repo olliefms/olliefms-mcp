@@ -22,7 +22,7 @@ account can do in the app, nothing more, and what it does is recorded as yours.
 - [Connect an agent](docs/connect.md)
 - [Work on it](CONTRIBUTING.md)
 
-**Status:** early. It needs an OllieFMS server of version 3.
+**Status:** early. It needs a recent OllieFMS server of version 3: the [setup guide](docs/setup.md) says from when.
 
 ## Licence
 

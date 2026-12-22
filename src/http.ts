@@ -18,10 +18,10 @@ import { type Caller, Identities, UnauthenticatedError } from "./identity.js";
 import { Library } from "./library.js";
 import { failure, text } from "./results.js";
 import { buildServer, INFO } from "./server.js";
+import { RESOURCE_METADATA, SignIn } from "./sign-in.js";
 import type { SkillShelf } from "./skills.js";
 import type { FileAccess } from "./tools.js";
 
-const RESOURCE_METADATA = "/.well-known/oauth-protected-resource";
 const FILES = "/mcp/files/";
 const MAX_REQUEST_BYTES = 20 * 1024 * 1024;
 
@@ -125,7 +125,7 @@ export async function startHttp(
   );
 
   const authenticate = requireBearerAuth({
-    resourceMetadataUrl: `${config.url}${RESOURCE_METADATA}/mcp`,
+    resourceMetadataUrl: `${config.url}${RESOURCE_METADATA}`,
     verifier: {
       async verifyAccessToken(token) {
         try {
@@ -148,38 +148,15 @@ export async function startHttp(
     },
   });
 
-  type Metadata = { resource?: string; scopes_supported?: string[] };
-  let signIn: { until: number; metadata: Metadata } | null = null;
-
-  /** What the server says of its own sign-in, which is this one's too: they are one protected resource. */
-  async function resourceMetadata(): Promise<Metadata> {
-    if (signIn && signIn.until > Date.now()) return signIn.metadata;
-    const read = (path: string) =>
-      fetch(config.internalUrl + path, { signal: AbortSignal.timeout(8_000), redirect: "error" });
-    // A server that knows this one's address by name has a document for it. An older one has only its own.
-    let response = await read(`${RESOURCE_METADATA}/mcp`);
-    if (!response.ok) {
-      await response.body?.cancel();
-      response = await read(RESOURCE_METADATA);
-    }
-    if (!response.ok) throw new Error(`OllieFMS answered ${response.status} when asked how to sign in`);
-    const metadata = (await response.json()) as Metadata;
-    if (metadata.resource !== config.url && metadata.resource !== `${config.url}/mcp`)
-      log(
-        `OLLIE_URL is ${config.url}, but OllieFMS calls itself ${metadata.resource}: programs may refuse to sign in`,
-      );
-    signIn = { until: Date.now() + 5 * 60_000, metadata };
-    return metadata;
-  }
-
+  const signIn = new SignIn(config, log);
   /** Asks for everything the person may do: some programs otherwise ask for nothing. The server narrows it. */
   async function challenge(refusal: Response): Promise<Response> {
     const said = refusal.headers.get("www-authenticate");
     if (refusal.status !== 401 || !said) return refusal;
-    const { scopes_supported } = await resourceMetadata().catch((): Metadata => ({}));
-    if (!scopes_supported?.length) return refusal;
+    const scopes = await signIn.allScopes();
+    if (!scopes.length) return refusal;
     const headers = new Headers(refusal.headers);
-    headers.set("www-authenticate", `${said}, scope="${scopes_supported.join(" ")}"`);
+    headers.set("www-authenticate", `${said}, scope="${scopes.join(" ")}"`);
     return new Response(refusal.body, { status: 401, headers });
   }
 
@@ -206,7 +183,7 @@ export async function startHttp(
   async function answer(request: Request): Promise<Response> {
     const { pathname } = new URL(request.url);
     const preflight = request.method === "OPTIONS" && request.headers.has("access-control-request-method");
-    const open = pathname.startsWith(RESOURCE_METADATA) || pathname === "/mcp/server-card";
+    const open = pathname === "/mcp/server-card";
     if (preflight)
       return withCors(
         request,
@@ -219,15 +196,6 @@ export async function startHttp(
           },
         }),
         open,
-      );
-    if (pathname === `${RESOURCE_METADATA}/mcp`)
-      return withCors(
-        request,
-        Response.json(
-          { ...(await resourceMetadata()), resource_name: INFO.title },
-          { headers: { "cache-control": "max-age=300" } },
-        ),
-        true,
       );
     if (pathname === "/mcp/server-card") return withCors(request, card(), true);
     if (pathname === "/mcp/health") return Response.json({ status: "ok" });
