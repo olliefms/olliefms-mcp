@@ -88,6 +88,24 @@ describe("the toolbox", () => {
     expect(ids[0]).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-8[0-9a-f]{3}-8[0-9a-f]{3}-[0-9a-f]{12}$/);
     expect(ids[1]).toBe(ids[0]);
     expect(ids[2]).not.toBe(ids[0]);
+    // An old key would bring back the first report's answer for a corrected one.
+    expect((await box(fetch).run(submit, { ...report, idempotencyKey: "k" })).isError).toBe(true);
+    const lost = fakeFetch(new TypeError("lost"));
+    const [said] = (await box(lost.fetch).run(submit, report)).content;
+    expect(JSON.stringify(said)).toContain("exactly the same call");
+    expect(new Set(lost.asked.map(({ init }) => init.body)).size).toBe(1);
+  });
+
+  it("certifies no repair by a plain change, and has a review say when the report was read", async () => {
+    const { fetch, asked } = fakeFetch({ body: { id: "m1" } });
+    const id = "7d0a1c9e-3f55-4c1b-9a55-0d6a1f2b3c4d";
+    const order = { truckId: id, category: "repair", description: "Brakes", defectIds: [id] };
+    const done = await box(fetch).run(operation("maintenance.create"), { ...order, complete: {} });
+    expect(JSON.stringify(done.content)).toContain("certifies the repair");
+    const signed = await box(fetch).run(operation("me.reviewInspection"), { id, signedName: "Dee" });
+    expect(JSON.stringify(signed.content)).toContain("readAt");
+    expect(asked).toHaveLength(0);
+    expect((await box(fetch).run(operation("maintenance.create"), order)).isError).toBeUndefined();
   });
 
   it("asks for miles to be left to the server, where the server works them out", () => {

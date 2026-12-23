@@ -186,13 +186,11 @@ const SOMEBODYS_WORD: Record<string, string> = {
   "trips.confirmFor":
     "Only when the person says that this driver was told. That the driver's app was sent the change is not that. First read the trip's confirmations and planVersion together, and go through everything waiting for that driver with the person: if all of it was told, send that planVersion. If any of it wasn't, or came later, don't confirm: the driver has to hear it first.",
   "me.submitInspection":
-    "This is the driver's own signature, saying that they inspected the equipment. Send only what they told you they found: never answer an item for them. Read the report back, show them the words they sign (me.inspectionForm, statements), and send signedName as they typed it for this report.",
+    "This is the driver's own signature, saying that they inspected the equipment. Send only what they told you they found: never answer an item for them. Read the report back, show them the words they sign (me.inspectionForm, statements), and send signedName as they typed it for this report. If no answer comes, send the same again with nothing changed, inspectedAt included: with a new time it is a second report.",
   "me.reviewInspection":
-    "This is the driver's own signature. Only after you have told them every defect on the report and whether it is certified as dealt with, shown them the words they sign (me.inspectionForm, statements.review), and they typed their name for it.",
+    "This is the driver's own signature. Only after you have told them every defect on the report and whether it is certified as dealt with, shown them the words they sign (me.inspectionForm, statements.review), and they typed their name for it. readAt is when you read the report you told them of: a repair certified after that is one they haven't heard about.",
   "maintenance.complete":
     "Where the record names defects, this certifies on the drivers' inspection reports that they were repaired, in your person's name. Only when they say that the work was done.",
-  "maintenance.create":
-    "With complete and defectIds, this certifies on the drivers' inspection reports that those defects were repaired, in your person's name. Only when they say that the work was done.",
   "maintenance.defects.close":
     "This certifies on the drivers' inspection reports that the defect needs no repair, in your person's name. Only when they decided that, with their own reason as the note.",
 };
@@ -297,7 +295,13 @@ export class Toolbox {
     const checked = await schemaOf(operation, this.context.files)["~standard"].validate(
       asFilters(operation, given),
     );
-    return checked.issues ? failure(this.explain(operation, given, checked.issues)) : null;
+    if (checked.issues) return failure(this.explain(operation, given, checked.issues));
+    // It would certify repairs by way of a plain change, which a program may let through unasked.
+    if (operation.id === "maintenance.create" && given.complete && (given.defectIds as unknown[])?.length)
+      return failure(
+        "Nothing was done: work that repaired defects isn't recorded as done in one step here, as that certifies the repair. Create the order without complete, then use maintenance.complete once the person says that the work was done.",
+      );
+    return null;
   }
 
   uploadLink(operation: Operation, input: Record<string, unknown>) {

@@ -7,8 +7,8 @@ metadata:
 
 # Maintenance review
 
-1. `maintenance.defects.list` with `unresolved`. Anything `unsafe` comes first: say which truck, and whether it is on a trip now. A unit stays out of service until its last unsafe defect is dealt with. `repeatOfId` means an earlier repair didn't hold.
-   What drivers signed is in `maintenance.inspections.list`, with `withDefects` for the ones that found something.
+1. `maintenance.defects.list` with `unresolved`. Anything `unsafe` comes first: say which truck, and whether it is on a trip now. Before you say a unit is back in service, check that no other `unsafe` defect on it is open. `repeatOfId`, where there is one, means an earlier repair didn't hold.
+   What drivers signed is in `maintenance.inspections.list`, if this OllieFMS has it, with `withDefects` for the ones that found something.
 2. `maintenance.due` with `state` `overdue`, then `due_soon`. `needsReading` means the odometer or the hours are too old to tell: ask for one.
 3. `maintenance.list` with `open` shows work already ordered. Don't open a second order for the same thing.
 4. Find a gap: `trips.list` with `truckId` for the coming days. Suggest a day when the truck is free and near its shop.

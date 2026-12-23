@@ -449,7 +449,7 @@ describe("a day's work", () => {
     expect(toSign.toReview).toMatchObject([{ id: signed.json().id }]);
     const reviewed = await use(driver, "make_lasting_change", {
       operation: "me.reviewInspection",
-      input: { id: signed.json().id, signedName: "Dee Driver" },
+      input: { id: signed.json().id, signedName: "Dee Driver", readAt: new Date().toISOString() },
     });
     expect(reviewed.failed, reviewed.text).toBe(false);
     const sheet = await use(driver, "read_data", {

@@ -231,7 +231,8 @@ function compile(
     lines,
     paged,
     listed,
-    repeatable: named("header").some((p) => p.name.toLowerCase() === "idempotency-key"),
+    // A key used again would bring back the first report's answer for a corrected one.
+    repeatable: !submission && named("header").some((p) => p.name.toLowerCase() === "idempotency-key"),
   };
   if (!operation.summary) operation.summary = id;
   return operation;
