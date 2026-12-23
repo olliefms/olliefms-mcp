@@ -189,6 +189,12 @@ const aboutTablets = ({ id, answerFields }: Operation) =>
     ? "A device is a truck's tablet. health is its last report: battery, on power, app version, and what it has not sent yet. lastSeenAt is when it last called. Both are null when there is none yet. A device that is disabled or revoked is not in use: leave it out when asked which tablets have gone quiet."
     : "";
 
+/** The API says this beside the answer's own field, which an agent is not shown. */
+const aboutPlaces = ({ id, answerFields }: Operation) =>
+  id === "positions.latest" && answerFields.includes("near")
+    ? "near is a town the truck was in or near at position.recordedAt, up to 50 miles off and perhaps in the next state: say near it, not in it. Null when no town is that close."
+    : "";
+
 /** People rely on somebody having said these. An agent that says them by itself hides a driver who doesn't know, or a bad brake. */
 const SOMEBODYS_WORD: Record<string, string> = {
   "me.confirmTrip":
@@ -227,6 +233,7 @@ const describe = (operation: Operation) =>
     aboutMiles(operation),
     aboutHours(operation),
     aboutTablets(operation),
+    aboutPlaces(operation),
     aboutHistory(operation),
     SOMEBODYS_WORD[operation.id],
   ]
