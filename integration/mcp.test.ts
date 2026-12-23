@@ -176,17 +176,17 @@ describe("a day's work", () => {
     };
     const customerId = await make("customers.create", { name: `Acme ${run}` });
     const address = { line1: "1 Main St", city: "Memphis", state: "TN", postalCode: "38103" };
-    const facility = (name: string, lng: number) =>
+    const facility = (name: string, lat: number, lng: number) =>
       make("facilities.create", {
         name: `${name} ${run}`,
         address,
-        lat: 35.14,
+        lat,
         lng,
         timezone: "America/Chicago",
         driverInstructions: `Gate C for ${name}`,
         contacts: [{ name: "Dock", phone: "901-555-0100", forDrivers: true }, { name: "Pat in accounts" }],
       });
-    const [from, to] = [await facility("Shipper", -90.05), await facility("Receiver", -92.29)];
+    const [from, to] = [await facility("Shipper", 35.14, -90.05), await facility("Receiver", 34.74, -92.29)];
     const driverId = await make("drivers.create", { name: "Dee Driver", principalId: driverPrincipal });
     const truckId = await make("trucks.create", { unitNumber: `T-${run}` });
 
@@ -231,6 +231,7 @@ describe("a day's work", () => {
     expect(route.legs.at(-1)).not.toHaveProperty("ahead");
     const drawn = await routeOf("loads.route", { id: loadId, fields: ["legs.ahead"] });
     expect(drawn.legs[0].ahead).toMatchObject({ type: "LineString" });
+    expect(drawn.legs[0].ahead.coordinates.length).toBeGreaterThan(10);
     const found = await use(owner, "loads_list", { q: "RC-1", fields: ["loadNumber", "customer.name"] });
     expect(found.json().items.at(-1)).toEqual({
       id: loadId,
