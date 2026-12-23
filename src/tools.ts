@@ -91,6 +91,19 @@ const filesSchema = (files: FileAccess): Schema => ({
   },
 });
 
+/** The API says of its filters "one, or several separated by commas", so a list may come written that way. */
+function listed(operation: Operation, given: Record<string, unknown>): Record<string, unknown> {
+  const lists = operation.queryParams.filter(
+    (name) => typeof given[name] === "string" && operation.input.properties?.[name]?.type === "array",
+  );
+  const split = (value: unknown) =>
+    String(value)
+      .split(",")
+      .map((part) => part.trim())
+      .filter(Boolean);
+  return { ...given, ...Object.fromEntries(lists.map((name) => [name, split(given[name])])) };
+}
+
 /** An operation's inputs, with the ones this server adds. */
 export function inputSchema(operation: Operation, files: FileAccess): Schema {
   const extra: Record<string, Schema> = {};
@@ -189,7 +202,9 @@ export class Toolbox {
 
   /** What is wrong with an operation's input, if anything. */
   async check(operation: Operation, given: Record<string, unknown>): Promise<ToolResult | null> {
-    const checked = await schemaOf(operation, this.context.files)["~standard"].validate(given);
+    const checked = await schemaOf(operation, this.context.files)["~standard"].validate(
+      listed(operation, given),
+    );
     return checked.issues ? failure(this.explain(operation, given, checked.issues)) : null;
   }
 
@@ -214,7 +229,12 @@ export class Toolbox {
     const { api, caller, files } = this.context;
     const wrong = await this.check(operation, given);
     if (wrong) return wrong;
-    const { [EXTRA.fields]: _, [EXTRA.key]: key, [EXTRA.files]: attached, ...input } = given;
+    const {
+      [EXTRA.fields]: _,
+      [EXTRA.key]: key,
+      [EXTRA.files]: attached,
+      ...input
+    } = listed(operation, given);
     try {
       let uploads: Upload[] | undefined;
       if (operation.body === "multipart") {

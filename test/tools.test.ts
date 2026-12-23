@@ -29,6 +29,16 @@ describe("the toolbox", () => {
     expect(asked).toHaveLength(0);
   });
 
+  it("takes a list of filters written with commas, as the API describes them", async () => {
+    const { fetch, asked } = fakeFetch({ body: { items: [], nextCursor: null } });
+    for (const status of ["dispatched, in_transit", ["dispatched", "in_transit"]])
+      expect((await box(fetch).run(operation("trips.list"), { status })).isError).toBeUndefined();
+    expect(new Set(asked.map((a) => new URL(a.url).searchParams.get("status")))).toEqual(
+      new Set(["dispatched,in_transit"]),
+    );
+    expect((await box(fetch).run(operation("trips.list"), { status: "lost" })).isError).toBe(true);
+  });
+
   it("finds an operation by what a person would call it", () => {
     const { fetch } = fakeFetch({});
     const first = (query: string) =>
