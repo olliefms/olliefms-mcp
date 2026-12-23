@@ -12,6 +12,7 @@ export interface Knowledge {
 
 const FRESH_MS = 10 * 60_000;
 const RETRY_MS = 15_000;
+const PATIENCE_MS = 5_000;
 
 export function chapters(text: string): Map<string, string> {
   const parts = text.split(/^## /m).slice(1);
@@ -52,21 +53,30 @@ export class Library {
 
   constructor(
     private readonly baseUrl: string,
-    private readonly options: { credentials: boolean },
+    private readonly options: { credentials: boolean; streams?: boolean },
     private readonly fetch: typeof globalThis.fetch = (...args) => globalThis.fetch(...args),
     private readonly now: () => number = Date.now,
     private readonly editions = new Editions(),
   ) {}
 
-  /** What is known now. Reads it again in the background when it is getting old. */
+  /**
+   * What is known now. Reads it again in the background when it is getting old. A server without streams may be
+   * stopped between requests, and what it does in the background with it, so there the request waits a little.
+   */
   async open(): Promise<Knowledge> {
     if (this.held && this.until > this.now()) return this.held;
     this.reading ??= this.read().finally(() => {
       this.reading = null;
     });
     if (!this.held) return this.reading;
-    this.reading.catch(() => {});
-    return this.held;
+    const held = this.held;
+    const read = this.reading.catch(() => held);
+    if (this.options.streams !== false) return held;
+    let timer: NodeJS.Timeout | undefined;
+    const enough = new Promise<Knowledge>((resolve) => {
+      timer = setTimeout(resolve, PATIENCE_MS, held);
+    });
+    return Promise.race([read, enough]).finally(() => clearTimeout(timer));
   }
 
   private async read(): Promise<Knowledge> {

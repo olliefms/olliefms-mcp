@@ -231,7 +231,8 @@ Lines in the log name the company's address.
 - An address of the operator's own, such as `admin.example.com`, fits `OLLIE_URL` like any other. Leave it out of the load
   balancer's rule if agents shouldn't reach the operator's functions.
 - `/mcp/health` answers at any host name, so a health check can call it by IP address. It doesn't ask OllieFMS.
-- Allow long requests, five minutes or more: following events is one, unless streams are off.
+- Allow long requests, five minutes or more: a large upload can be one, and
+  following events is one unless streams are off.
 - `login`, `logout` and `stdio` [on one computer](#on-one-computer) need one company's address in `OLLIE_URL`.
 
 ### Letting it sleep
@@ -243,8 +244,8 @@ OLLIE_MCP_STREAMS=off
 OLLIE_MCP_WEBHOOKS=off
 ```
 
-Then no request stays open for events: each ends with its answer, a stream is refused at once, and nothing runs between
-requests. The least number of instances can be zero, with the processor on only during requests. The most is still one.
+Then no request stays open for events: each ends with its answer, a stream is refused at once, and nothing needs to run
+between requests. Whatever goes wrong, a request to `/mcp` is cut after six minutes. The least number of instances can be zero, with the processor on only during requests. The most is still one.
 
 - Agents can still follow events, by asking again. A program that follows does so about every ten seconds while it runs,
   so the copy stays awake as long as one does. It carries on from its own place after a sleep.

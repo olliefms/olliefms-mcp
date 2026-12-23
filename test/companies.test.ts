@@ -345,3 +345,53 @@ it("asks once for a crowd, and forgets a company nobody asks for", async () => {
   await visit();
   expect(opened()).toBe(2);
 });
+
+it("without streams, cuts a request that would never be answered", async () => {
+  const { state } = ollie();
+  const { ask, call } = await start({ OLLIE_MCP_STREAMS: "off" });
+  expect((await call("north.fleets.example", "north-1", "tools/list")).status).toBe(200);
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  try {
+    let go = () => {};
+    state.hold = new Promise((resolve) => {
+      go = resolve;
+    });
+    let over = false;
+    const asked = ask(
+      "north.fleets.example",
+      "/mcp",
+      {
+        authorization: "Bearer north-1",
+        "content-type": "application/json",
+        accept: "application/json, text/event-stream",
+        "mcp-protocol-version": "2025-03-26",
+      },
+      JSON.stringify([
+        { jsonrpc: "2.0", id: 7, method: "tools/call", params: { name: "loads_list", arguments: {} } },
+        { jsonrpc: "2.0", method: "notifications/cancelled", params: { requestId: 7 } },
+      ]),
+    ).then(
+      () => "answered",
+      () => "cut",
+    );
+    void asked.then(() => {
+      over = true;
+    });
+    await new Promise((resolve) => setImmediate(resolve));
+    go();
+    const wait = (ms: number) =>
+      new Promise<void>((resolve) => {
+        const until = performance.now() + ms;
+        const look = () => (performance.now() > until ? resolve() : void setImmediate(look));
+        look();
+      });
+    await wait(300);
+    await vi.advanceTimersByTimeAsync(5 * 60_000);
+    await wait(50);
+    expect(over).toBe(false);
+    await vi.advanceTimersByTimeAsync(61_000);
+    expect(await asked).toBe("cut");
+  } finally {
+    vi.useRealTimers();
+  }
+});
