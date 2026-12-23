@@ -161,8 +161,20 @@ const aboutMiles = ({ input, answerFields, risk }: Operation) => {
     : "";
 };
 
+/** An empty value sent along unasked would wipe what the driver entered before. */
+const aboutHours = ({ input, risk }: Operation) =>
+  risk !== "read" && (input.properties?.recapMinutes || input.properties?.hours?.properties?.recapMinutes)
+    ? "Leave recapMinutes and split out unless the driver tells you of them: left out, those entered before are kept while they still hold. [] and null say that there are none."
+    : "";
+
 const describe = (operation: Operation) =>
-  [operation.summary, operation.description, aboutLines(operation), aboutMiles(operation)]
+  [
+    operation.summary,
+    operation.description,
+    aboutLines(operation),
+    aboutMiles(operation),
+    aboutHours(operation),
+  ]
     .filter((part, i, all) => part && all.indexOf(part) === i)
     .join("\n\n");
 

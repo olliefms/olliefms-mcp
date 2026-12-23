@@ -45,6 +45,7 @@ program comes from, such as claude.ai. Allow it only if you started this yoursel
   have two agents that both follow and change the same records, they hear each other: tell them who does what.
 - "Let our trucks' tablets send photos, except truck 12." It asks before it changes what tablets may do. It never
   sees the code that pairs a tablet.
+- "Which tablets are low on battery, or haven't reported today?"
 - "What did you change today?" The history says which program made each change, if
   your account may read it.
 

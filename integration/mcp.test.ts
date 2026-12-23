@@ -277,6 +277,22 @@ describe("a day's work", () => {
     expect(arrived.failed, arrived.text).toBe(false);
     const called = await use(driver, "checkCalls_create", { id, status: "at_stop", location: "Gate C" });
     expect(called.failed, called.text).toBe(false);
+    // Hours read off again, without what comes back at midnight, keep what was entered before.
+    const hours = { status: "on_duty", driveMinutes: 400, windowMinutes: 500, cycleMinutes: 2000 };
+    const entered = await use(driver, "make_change", {
+      operation: "hos.hours.create",
+      input: { ...hours, recapMinutes: [300, 200] },
+    });
+    expect(entered.failed, entered.text).toBe(false);
+    const again = await use(driver, "checkCalls_create", {
+      id,
+      status: "at_stop",
+      hours: { ...hours, driveMinutes: 390 },
+    });
+    expect(again.failed, again.text).toBe(false);
+    const remaining = await use(driver, "read_data", { operation: "hos.available", input: {} });
+    expect(remaining.text).toContain("390");
+    expect(remaining.text.replace(/\s/g, "")).toMatch(/"recapMinutes":\[\d+,\d*/);
     const paper = await use(driver, "make_change", {
       operation: "documents.create",
       input: {

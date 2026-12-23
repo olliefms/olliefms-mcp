@@ -52,6 +52,9 @@ describe("the toolbox", () => {
     const about = (id: string) => box(fetch).explainOperation(operation(id));
     expect(about("trips.update")).toContain("Leave loadedMiles and deadheadMiles out");
     expect(about("loads.create")).toContain("Leave miles out");
+    for (const id of ["hos.hours.create", "checkCalls.create"])
+      expect(about(id), id).toContain("Leave recapMinutes and split out");
+    expect(about("hos.plan")).not.toContain("Leave recapMinutes");
     expect(about("trips.correctPay")).not.toContain("follows the stops");
   });
 
