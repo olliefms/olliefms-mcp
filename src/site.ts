@@ -96,6 +96,7 @@ export function openSite(
     api,
     library,
     subscribers,
+    streams: config.streams,
     webhooks: config.webhooks ? { testOrigins: config.webhookTestOrigins } : null,
     callerOf: (ctx) => callerIn(ctx.http?.authInfo) ?? null,
     log,
@@ -111,6 +112,7 @@ export function openSite(
         { api, caller, knowledge, files: linkedFiles(links, caller), all: config.tools === "all" },
         shelf,
         events,
+        config.streams,
       );
       server.registerResource(
         "file",
@@ -128,7 +130,15 @@ export function openSite(
       );
       return server;
     },
-    { maxRequestBodySize: MAX_REQUEST_BYTES, onerror: (error) => log(`mcp: ${error.message}`) },
+    {
+      maxRequestBodySize: MAX_REQUEST_BYTES,
+      // Its own stream, of changes to the list of tools: with none allowed, it refuses each at once.
+      ...(config.streams ? {} : { maxSubscriptions: 0 }),
+      onerror: (error) => {
+        if (config.streams || !error.message.startsWith("subscriptions/listen refused"))
+          log(`mcp: ${error.message}`);
+      },
+    },
   );
 
   let missed = false;
