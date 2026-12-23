@@ -28,6 +28,7 @@ program comes from, such as claude.ai. Allow it only if you started this yoursel
 ## What to ask
 
 - "What needs my attention today?"
+- "Which defects still wait on the shop, and which inspection reports on a driver's signature?"
 - "Here is a rate confirmation. Set the load up." It reads the paper, finds or adds the customer and the
   facilities, creates the load and attaches the paper.
 - "Who can cover the Memphis load on Monday, with the hours to do it?"
