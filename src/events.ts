@@ -47,6 +47,9 @@ type NotificationRow = {
 };
 type Page<T> = { items: T[]; nextCursor: string | null };
 
+/** Why nothing can be read for now. It passes, and the subscription carries on from where it was. */
+class NotNow extends Error {}
+
 /** One subscriber: a person through one of their programs, with what that sign-in was allowed. */
 export const keyOf = (caller: Caller) =>
   createHash("sha256")
@@ -104,7 +107,7 @@ export class Subscribers {
     const caller = key === null ? undefined : this.callers.get(key);
     if (!caller) throw new EventsError("forbidden", "Sign in to follow events");
     // Not final: the next request with a fresh token carries on from the same place.
-    if (caller.expiresAt <= this.now()) throw new Error("The access token has expired; refresh to go on");
+    if (caller.expiresAt <= this.now()) throw new NotNow("The access token has expired; refresh to go on");
     return caller;
   }
 }
@@ -148,6 +151,14 @@ export interface EventsOptions {
   log?: (line: string) => void;
 }
 
+/** What a refusal means to somebody who follows events. */
+export function refusedTo(caller: Caller, error: unknown): unknown {
+  if (!(error instanceof RefusedError) || error.status !== 403) return error;
+  if (/\/(company-closed|tenant-suspended)$/.test(String(error.problem.type)))
+    return new NotNow("The company's OllieFMS account is closed or suspended");
+  return new EventsError("forbidden", `${caller.name} may no longer read this`);
+}
+
 /** The events a caller may follow, by what they may read. */
 export class Events {
   private readonly both: EventsExtension;
@@ -169,7 +180,13 @@ export class Events {
     const extension = new EventsExtension({
       checkIntervalMs: CHECK_MS,
       defaultNextPollMs: POLL_MS,
-      ...(log ? { onerror: (error: Error) => log(`events: ${error.message}`) } : {}),
+      ...(log
+        ? {
+            onerror: (error: Error) => {
+              if (!(error instanceof NotNow)) log(`events: ${error.message}`);
+            },
+          }
+        : {}),
       getPrincipal: (ctx) => {
         const caller = callerOf(ctx);
         return caller ? keyOf(caller) : null;
@@ -348,9 +365,7 @@ export class Events {
       const answer = await this.options.api.call(operation, input, caller.token, { signal });
       return (answer as { value: Page<T> }).value;
     } catch (error) {
-      if (error instanceof RefusedError && error.status === 403)
-        throw new EventsError("forbidden", `${caller.name} may no longer read this`);
-      throw error;
+      throw refusedTo(caller, error);
     }
   }
 

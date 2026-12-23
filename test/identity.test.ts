@@ -35,6 +35,14 @@ it("never remembers a token past its end, nor a refusal", async () => {
   expect(asked).toHaveLength(3);
 });
 
+it("knows a closed company, and takes an older server's for open", async () => {
+  const of = async (company?: object) =>
+    (await new Identities("http://ollie", fakeFetch({ body: { ...me, company } }).fetch).of("t")).closed;
+  expect(await of({ status: "closed" })).toBe(true);
+  expect(await of({ status: "active" })).toBe(false);
+  expect(await of()).toBe(false);
+});
+
 it("turns a truck device away", async () => {
   const { fetch } = fakeFetch({ body: { ...me, kind: "device" } });
   await expect(new Identities("http://ollie", fetch).of("t")).rejects.toThrow(UnauthenticatedError);

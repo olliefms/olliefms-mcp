@@ -19,6 +19,7 @@ export const caller = (over: Partial<Caller> = {}): Caller => ({
   id: "p1",
   name: "Dana",
   kind: "user",
+  closed: false,
   scopes: everyScope,
   client: "agent",
   expiresAt: Date.now() + 600_000,

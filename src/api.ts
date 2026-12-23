@@ -57,6 +57,8 @@ export class RefusedError extends Error {
       lines.push(
         "The person you act for may not do this. An administrator can change what their account allows.",
       );
+    if (code === "company-closed")
+      lines.push("Tell the person, and don't try again until they say that the account is back on.");
     if (retryAfter) lines.push(`Try again after ${retryAfter} seconds.`);
     return lines.join("\n");
   }
