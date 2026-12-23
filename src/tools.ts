@@ -91,17 +91,23 @@ const filesSchema = (files: FileAccess): Schema => ({
   },
 });
 
-/** The API says of its filters "one, or several separated by commas", so a list may come written that way. */
-function listed(operation: Operation, given: Record<string, unknown>): Record<string, unknown> {
-  const lists = operation.queryParams.filter(
-    (name) => typeof given[name] === "string" && operation.input.properties?.[name]?.type === "array",
-  );
-  const split = (value: unknown) =>
-    String(value)
-      .split(",")
-      .map((part) => part.trim())
-      .filter(Boolean);
-  return { ...given, ...Object.fromEntries(lists.map((name) => [name, split(given[name])])) };
+/**
+ * The API says of its filters "one, or several separated by commas", so a list may come written that way. And its
+ * yes or no filters are words, which an agent may well give as true.
+ */
+function asFilters(operation: Operation, given: Record<string, unknown>): Record<string, unknown> {
+  const input = { ...given };
+  for (const name of operation.queryParams) {
+    const value = input[name];
+    const type = operation.input.properties?.[name]?.type;
+    if (type === "array" && typeof value === "string")
+      input[name] = value
+        .split(",")
+        .map((part) => part.trim())
+        .filter(Boolean);
+    if (type === "string" && typeof value === "boolean") input[name] = String(value);
+  }
+  return input;
 }
 
 /** An operation's inputs, with the ones this server adds. */
@@ -203,7 +209,7 @@ export class Toolbox {
   /** What is wrong with an operation's input, if anything. */
   async check(operation: Operation, given: Record<string, unknown>): Promise<ToolResult | null> {
     const checked = await schemaOf(operation, this.context.files)["~standard"].validate(
-      listed(operation, given),
+      asFilters(operation, given),
     );
     return checked.issues ? failure(this.explain(operation, given, checked.issues)) : null;
   }
@@ -234,7 +240,7 @@ export class Toolbox {
       [EXTRA.key]: key,
       [EXTRA.files]: attached,
       ...input
-    } = listed(operation, given);
+    } = asFilters(operation, given);
     try {
       let uploads: Upload[] | undefined;
       if (operation.body === "multipart") {

@@ -14,9 +14,23 @@ export type View = {
   note?: string;
 } & (
   | { view: "records"; columns: string[]; rows: Record<string, unknown>[]; nextCursor: string | null }
-  | { view: "trip"; trip: Record<string, unknown>; calls: Record<string, unknown>[] | null }
+  | {
+      view: "trip";
+      trip: Record<string, unknown>;
+      calls: Record<string, unknown>[] | null;
+      /** Null when they could not be read, absent when this account or server has none to read. */
+      tips?: Tips[] | null;
+    }
   | { view: "document"; about: [label: string, value: string][]; send: Send; key: string; link: Link | null }
 );
+/** What drivers say of a place the trip goes to. */
+export type Tips = {
+  facilityName: string;
+  stopIds: string[];
+  tips: Record<string, unknown>[];
+  /** Tips left out for length, never a hazard or one that another contradicts. */
+  more: number;
+};
 export type Link = { url: string; until: string };
 /** The call that files a document, but for its pages. */
 export type Send = { name: string; arguments: Record<string, unknown> };
@@ -27,6 +41,7 @@ const VIEW_TYPE = "text/html;profile=mcp-app";
 const SHOWN = { ui: { resourceUri: VIEW_URI }, "ui/resourceUri": VIEW_URI };
 const MAX_COLUMNS = 12;
 const CALLS = 5;
+const TIPS_A_TOPIC = 2;
 
 let page: string | undefined;
 /** Built by `npm run build:views`, one file with its script and style inside. */
@@ -66,6 +81,7 @@ export function registerViews(server: McpServer, box: Toolbox, all: boolean): vo
   const lists = [...operations.values()].filter((o) => o.risk === "read" && o.listed);
   const trip = operations.get("trips.get");
   const calls = operations.get("checkCalls.list");
+  const tips = operations.get("trips.tips");
   const add = operations.get("documents.create");
   if (!lists.length && !trip && !add) return;
 
@@ -151,15 +167,16 @@ export function registerViews(server: McpServer, box: Toolbox, all: boolean): vo
       {
         title: "Show a trip",
         description:
-          "Shows the person one trip in the conversation: its truck and driver, each stop with its address, appointment, reference, instructions and times, and the latest check calls.",
+          "Shows the person one trip in the conversation: its truck and driver, each stop with its address, appointment, reference, instructions and times, tips about the place, and the latest check calls.",
         inputSchema: z.object({ id: z.string().max(100).describe("The trip's id") }),
         annotations: { ...ANNOTATIONS.read, title: "Show a trip" },
         _meta: SHOWN,
       },
       async ({ id }, ctx) => {
-        const [found, told] = await Promise.all([
+        const [found, told, said] = await Promise.all([
           box.answer(trip, { id }, ctx.mcpReq.signal),
           calls && box.answer(calls, { tripId: id, limit: CALLS }, ctx.mcpReq.signal),
+          tips && box.answer(tips, { id }, ctx.mcpReq.signal),
         ]);
         if ("content" in found) return found as CallToolResult;
         if (found.kind !== "json") return failure("There is no such trip.") as CallToolResult;
@@ -171,10 +188,33 @@ export function registerViews(server: McpServer, box: Toolbox, all: boolean): vo
             : calls
               ? null
               : [];
+        const advice =
+          said && "kind" in said && said.kind === "json"
+            ? tipsOf((said.value as { items: Tips[] }).items)
+            : tips
+              ? null
+              : undefined;
         return shown(
           server,
-          { view: "trip", title: `Trip ${value.tripNumber}`, at: now(), trip: value, calls: recent },
-          text(JSON.stringify({ ...value, checkCalls: recent ?? "could not be read" })),
+          {
+            view: "trip",
+            title: `Trip ${value.tripNumber}`,
+            at: now(),
+            trip: value,
+            calls: recent,
+            ...(tips && { tips: advice }),
+          },
+          text(
+            JSON.stringify({
+              ...value,
+              checkCalls: recent ?? "could not be read",
+              tips:
+                advice?.map(({ more, ...place }) => ({
+                  ...place,
+                  ...(more && { more: `${more} more, which trips.tips has` }),
+                })) ?? (tips ? "could not be read" : "not available to this account or on this server"),
+            }),
+          ),
           "tell them about it in words.",
         );
       },
@@ -200,6 +240,7 @@ const NAMED: Record<string, [operation: string, field: string]> = {
   truck: ["trucks.get", "unitNumber"],
   trailer: ["trailers.get", "unitNumber"],
   customer: ["customers.get", "name"],
+  facilityTip: ["facilityTips.get", "facilityName"],
 };
 const words = (code: unknown) =>
   String(code)
@@ -270,6 +311,37 @@ const TRIP = [
     "runningLateMinutes",
   ].map((field) => `stops.${field}`),
 ];
+const TIP = [
+  "topic",
+  "answer",
+  "text",
+  "place",
+  "status",
+  "doubts",
+  "confirmations",
+  "reports",
+  "lastConfirmedAt",
+  "photoIds",
+  "source",
+];
+/** The server puts hazards first, then what nobody doubts. */
+const tipsOf = (places: Tips[]): Tips[] =>
+  places
+    .filter(({ tips }) => tips.length)
+    .map(({ facilityName, stopIds, tips }) => {
+      const kept = tips.filter(
+        ({ topic, doubts }, i) =>
+          topic === "hazard" ||
+          (doubts as string[]).includes("conflicting") ||
+          tips.slice(0, i).filter((t) => t.topic === topic).length < TIPS_A_TOPIC,
+      );
+      return {
+        facilityName,
+        stopIds,
+        tips: pick(kept, TIP) as Record<string, unknown>[],
+        more: tips.length - kept.length,
+      };
+    });
 const CALL = ["recordedAt", "status", "delayReason", "location", "notes", "eta"];
 
 function registerDocument(server: McpServer, box: Toolbox, add: Operation, all: boolean): void {
