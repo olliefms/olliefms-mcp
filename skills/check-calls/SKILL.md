@@ -7,7 +7,7 @@ metadata:
 
 # Check calls
 
-1. `trips.list` with `status` `dispatched,in_transit`, and `attention.list` with `section` `trips` for those late or silent.
+1. `trips.list` with `status` `["dispatched", "in_transit"]`, and `attention.list` with `section` `trips` for those late or silent.
 2. For each trip, read its stops (`trips.stops`): the next one without an `actualArrival`, leaving out those `skipped`, is where the truck is heading. `positions.latest` shows where it is.
    `trips.route` says how far it still has to drive (`milesToNextStop` under `truck`) and whether it is off its route. Either `truck` or its miles can be null: then it isn't known. The miles are from where the truck was at `recordedAt`, so say when that was if it is old. It has no drive times: miles left are a reason to ask about an ETA, not an ETA.
 3. Record what you learn with `checkCalls.create` on the trip: `status`, `location`, `eta` for the next stop and `notes` in the driver's words. A delay needs `delayReason`.

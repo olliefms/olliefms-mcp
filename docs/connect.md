@@ -36,6 +36,7 @@ program comes from, such as claude.ai. Allow it only if you started this yoursel
 - "Show me trip TR-2026-0142."
 - "How far is that truck from its next stop?" By road, when your OllieFMS has a routing service. An agent is
   given the miles, and the route's lines if it asks for them; it is shown no map.
+- For drivers: "Where am I going, and what do I give them at the gate?" "I'm at the shipper." "Here is my fuel receipt."
 - "I have the signed delivery receipt for that load." It gives you a place to choose the file.
 - "Tell me when a truck is running late." Your program has to support MCP events. It
   hears what other people did and what you did in the app, but not its own changes, unless it asks for them. If you

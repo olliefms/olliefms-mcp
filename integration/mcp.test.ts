@@ -26,6 +26,7 @@ let ollie: OllieClient;
 let owner: Client;
 let driverToken: string;
 let driver: Client;
+let driverPrincipal: string;
 let loadId: string;
 
 beforeAll(async () => {
@@ -41,6 +42,7 @@ beforeAll(async () => {
   });
   driverToken = await signIn(`driver-${run}`, `correct-horse-${run}`);
   driver = await connect(driverToken);
+  driverPrincipal = (await api(driverToken).me.get()).id;
 });
 afterAll(async () => {
   await Promise.all([owner?.close(), driver?.close()]);
@@ -139,6 +141,7 @@ describe("privileges", () => {
       (await new SkillsClient(client).list()).skills.map((s) => String(s.frontmatter.name));
     expect(await listed(owner)).toContain("load-from-rate-confirmation");
     expect(await listed(driver)).not.toContain("load-from-rate-confirmation");
+    expect(await listed(driver)).toContain("drive-my-trip");
   });
 
   it("reads every list and report the owner can", async () => {
@@ -180,9 +183,11 @@ describe("a day's work", () => {
         lat: 35.14,
         lng: -90.05,
         timezone: "America/Chicago",
+        driverInstructions: `Gate C for ${name}`,
+        contacts: [{ name: "Dock", phone: "901-555-0100", forDrivers: true }, { name: "Pat in accounts" }],
       });
     const [from, to] = [await facility("Shipper"), await facility("Receiver")];
-    const driverId = await make("drivers.create", { name: "Dee Driver" });
+    const driverId = await make("drivers.create", { name: "Dee Driver", principalId: driverPrincipal });
     const truckId = await make("trucks.create", { unitNumber: `T-${run}` });
 
     const load = await use(owner, "loads_create", {
@@ -198,6 +203,7 @@ describe("a day's work", () => {
         {
           type: "delivery",
           facilityId: to,
+          reference: "DEL-9",
           appointmentKind: "appointment",
           appointmentStart: "2027-01-04T15:00",
         },
@@ -226,6 +232,43 @@ describe("a day's work", () => {
       loadNumber: load.json().loadNumber,
       customer: { id: customerId, name: `Acme ${run}` },
     });
+  });
+
+  it("helps the driver with the trip they are on, as far as a driver may", async () => {
+    const { items } = (await use(driver, "trips_list", { status: "dispatched,in_transit" })).json();
+    expect(items).toHaveLength(1);
+    const { id } = items[0];
+    const { stops } = (await use(driver, "trips_get", { id })).json();
+    expect(stops[1]).toMatchObject({ reference: "DEL-9", appointmentKind: "appointment", loadStop: null });
+    expect(stops[1].facility).toMatchObject({
+      address: { line1: "1 Main St" },
+      driverInstructions: "Gate C for Receiver",
+      contacts: [{ name: "Dock", phone: "901-555-0100" }],
+    });
+    expect(JSON.stringify(stops)).not.toContain("Pat in accounts");
+    const minuteAgo = new Date(Date.now() - 60_000).toLocaleString("sv-SE", { timeZone: "America/Chicago" });
+    const arrived = await use(driver, "trips_updateStop", {
+      id,
+      stopId: stops[0].id,
+      actualArrival: minuteAgo.slice(0, 16).replace(" ", "T"),
+    });
+    expect(arrived.failed, arrived.text).toBe(false);
+    const called = await use(driver, "checkCalls_create", { id, status: "at_stop", location: "Gate C" });
+    expect(called.failed, called.text).toBe(false);
+    const paper = await use(driver, "make_change", {
+      operation: "documents.create",
+      input: {
+        type: "bol",
+        links: [{ kind: "trip", id }],
+        files: [{ name: "bol.png", base64: PNG.toString("base64") }],
+      },
+    });
+    expect(paper.failed, paper.text).toBe(false);
+    for (const operation of ["trips.route", "trips.hoursPlan"]) {
+      const said = await use(driver, "read_data", { operation, input: { id } });
+      expect(said.failed, said.text).toBe(false);
+    }
+    expect((await use(driver, "positions_latest")).json()).toEqual({ items: [] });
   });
 
   it("explains a mistake so that it can be mended", async () => {

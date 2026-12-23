@@ -221,8 +221,14 @@ function records(view: View & { view: "records" }): Child[] {
 }
 
 type Stop = Record<string, string | number | boolean | null> & {
-  facility?: { city?: string; state?: string };
-  load?: { loadNumber?: string; hazmat?: boolean } | null;
+  facility?: {
+    city?: string;
+    state?: string;
+    address?: { line1: string; line2: string | null; postalCode: string | null };
+    driverInstructions?: string | null;
+    contacts?: { name: string | null; role: string | null; phone: string }[];
+  };
+  load?: { loadNumber?: string; hazmat?: boolean; specialInstructions?: string | null } | null;
 };
 
 function stopItem(stop: Stop): HTMLElement {
@@ -230,14 +236,18 @@ function stopItem(stop: Stop): HTMLElement {
   const planned = stop.unscheduled
     ? "Appointment not set"
     : stop.appointmentStart &&
-      `Appointment ${time(stop.appointmentStart)}${stop.appointmentEnd ? ` to ${time(stop.appointmentEnd)}` : ""}`;
+      `${stop.appointmentKind === "fcfs" ? "First come, first served" : "Appointment"} ${time(stop.appointmentStart)}${stop.appointmentEnd ? ` to ${time(stop.appointmentEnd)}` : ""}`;
   const late = Number(stop.lateMinutes ?? stop.runningLateMinutes ?? 0);
   const actual = [
     stop.actualArrival && `Arrived ${time(stop.actualArrival)}`,
     stop.actualDeparture && `Left ${time(stop.actualDeparture)}`,
     !stop.actualArrival && stop.eta && `Expected ${time(stop.eta)}`,
   ].filter(Boolean);
-  const where = [stop.facility?.city, stop.facility?.state].filter(Boolean).join(", ");
+  const { city, state, address, driverInstructions, contacts = [] } = stop.facility ?? {};
+  const where = [address?.line1, address?.line2, city, [state, address?.postalCode].filter(Boolean).join(" ")]
+    .filter(Boolean)
+    .join(", ");
+  const told = [driverInstructions, stop.notes, stop.load?.specialInstructions].filter(Boolean);
   return el(
     "li",
     { className: stop.actualDeparture ? "done" : "" },
@@ -250,6 +260,8 @@ function stopItem(stop: Stop): HTMLElement {
       stop.load?.loadNumber && el("span", { textContent: `Load ${stop.load.loadNumber}` }),
       stop.load?.hazmat && el("span", { className: "bad", textContent: "Hazmat" }),
       stop.skipped && el("span", { className: "quiet", textContent: "Skipped" }),
+      stop.reference && el("span", { textContent: `Reference ${stop.reference}` }),
+      stop.serviceType && el("span", { className: "quiet", textContent: plain(stop.serviceType) }),
     ),
     el(
       "div",
@@ -258,6 +270,15 @@ function stopItem(stop: Stop): HTMLElement {
       ...actual.map((text) => el("span", { textContent: String(text) })),
       late > 0 && el("span", { className: "bad", textContent: `${late} min late` }),
     ),
+    ...told.map((text) => el("p", { className: "told", textContent: String(text) })),
+    contacts.length > 0 &&
+      el(
+        "div",
+        { className: "row" },
+        ...contacts.map((c) =>
+          el("span", { textContent: [c.name, c.role, c.phone].filter(Boolean).join(", ") }),
+        ),
+      ),
   );
 }
 
@@ -270,6 +291,7 @@ function trip(view: View & { view: "trip" }): Child[] {
     root.querySelector<HTMLElement>("header button")?.focus();
   });
   const stops = t.stops as Stop[] | undefined;
+  const from = (t.origin as { facility?: Record<string, string> } | null | undefined)?.facility;
   const facts = (
     [
       ["Truck", t.truck],
@@ -277,6 +299,7 @@ function trip(view: View & { view: "trip" }): Child[] {
       ["Trailer", t.trailers],
       ["Loaded miles", t.loadedMiles],
       ["Empty miles", t.deadheadMiles],
+      ["Starts from", from && [from.name, from.city, from.state].filter(Boolean).join(", ")],
     ] as const
   )
     .map(([name, value]) => [name, show(value, "", place)] as const)

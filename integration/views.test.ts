@@ -138,7 +138,12 @@ it("shows a trip with its stops, in each stop's own time", async () => {
       lat: 35.14,
       lng: -90.05,
       timezone,
-    });
+      driverInstructions: "Check in at Gate C.\nDocks 10 to 20.",
+      contacts: [
+        { name: "Shipping desk", phone: "901-555-0100", forDrivers: true },
+        { name: "Pat Lee", email: "pat@example.com" },
+      ],
+    } as never);
   const from = await facility("Shipper", "Memphis", "TN", "America/Chicago");
   const to = await facility("Receiver", "Denver", "CO", "America/Denver");
   const truck = await ollie.trucks.create({ unitNumber: `V-${run}` });
@@ -148,6 +153,7 @@ it("shows a trip with its stops, in each stop's own time", async () => {
     facilityId,
     appointmentKind: "appointment" as const,
     appointmentStart,
+    reference: `${type}-77`,
   });
   const load = await ollie.loads.create({
     customerId: customer.id,
@@ -164,7 +170,11 @@ it("shows a trip with its stops, in each stop's own time", async () => {
   await view.getByRole("heading", { name: `Trip ${trip.tripNumber}` }).waitFor();
   await view.getByText("Appointment Jan 4, 2027, 8:00 AM CST").waitFor();
   await view.getByText("Appointment Jan 5, 2027, 3:00 PM MST").waitFor();
-  await view.getByText("Denver, CO").waitFor();
+  await view.getByText("1 Main St, Denver, CO 38103").waitFor();
+  await view.getByText("Reference delivery-77").waitFor();
+  await view.getByText("Check in at Gate C.").first().waitFor();
+  await view.getByText("Shipping desk, 901-555-0100").first().waitFor();
+  expect(await view.getByText("Pat Lee").count()).toBe(0);
   await ollie.checkCalls.create(trip.id, { status: "en_route", location: "Near Little Rock" });
   await view.getByRole("button", { name: "Refresh" }).click();
   await view.getByText("Near Little Rock").waitFor();
