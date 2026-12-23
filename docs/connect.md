@@ -38,7 +38,8 @@ program comes from, such as claude.ai. Allow it only if you started this yoursel
   given the miles, and the route's lines if it asks for them; it is shown no map.
 - "I have the signed delivery receipt for that load." It gives you a place to choose the file.
 - "Tell me when a truck is running late." Your program has to support MCP events. It
-  hears what other people did and what you did in the app, but not its own changes, unless it asks for them.
+  hears what other people did and what you did in the app, but not its own changes, unless it asks for them. If you
+  have two agents that both follow and change the same records, they hear each other: tell them who does what.
 - "What did you change today?" The history says which program made each change, if
   your account may read it.
 

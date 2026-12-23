@@ -52,10 +52,32 @@ export function whose(event: EventRow, caller: Caller) {
   const byYou = event.actorId === caller.id || event.onBehalfOfUserId === caller.id;
   return {
     byYou,
-    byThisProgram: byYou && event.clientId === caller.client,
+    byThisProgram: byYou && !event.clientId ? null : byYou && event.clientId === caller.client,
     // Where the program isn't known it may have been this one, which must not set itself off.
     own: byYou && (!event.clientId || event.clientId === caller.client),
   };
+}
+
+/** The newest event a person may see, 0 when there is none, or null when the list doesn't soon tell. */
+export async function newestId(
+  read: (query: Record<string, unknown>) => Promise<Page<{ id: number }>>,
+): Promise<number | null> {
+  let cursor: string | undefined;
+  for (let page = 0; page < PAGES; page++) {
+    const { items, nextCursor } = await read({
+      order: "newest",
+      limit: page ? 200 : 2,
+      ...(cursor ? { cursor } : {}),
+    });
+    const [first, second] = items;
+    // A server put back to an older version takes no notice of the order, and its first event is its oldest.
+    if (first && second && first.id < second.id) return null;
+    // What this person may not see is left out, so a page can be empty with more behind it.
+    if (first) return first.id;
+    if (!nextCursor) return 0;
+    cursor = nextCursor;
+  }
+  return null;
 }
 
 /** The newest sign-in of each subscriber. A subscription outlives the request that made it, and one token. */
@@ -96,7 +118,7 @@ const recordInput = z.object({
     .boolean()
     .optional()
     .describe(
-      "Also what this program did for your person. Off unless asked for, so an agent doesn't set itself off",
+      "Also what this program did for your person, or may have. Off unless asked for, so an agent doesn't set itself off. What your person's other programs did comes either way: look at byYou before answering a change with a change, or two agents of one person can keep each other busy",
     ),
 });
 const notificationInput = z.object({
@@ -228,7 +250,12 @@ export class Events {
         recordId: z.string(),
         severity: z.string(),
         byYou: z.boolean().describe("By you or your person, in whatever program"),
-        byThisProgram: z.boolean().describe("By your person through this program: most likely you"),
+        byThisProgram: z
+          .boolean()
+          .nullable()
+          .describe(
+            "By your person through this program: most likely you. Null when not known: it may be you",
+          ),
         program: z
           .string()
           .nullable()
@@ -309,19 +336,8 @@ export class Events {
   private async head(caller: Caller, signal: AbortSignal): Promise<number> {
     const { catalog } = await this.options.library.open();
     if (catalog.operations.get("events.list")?.queryParams.includes("order")) {
-      let cursor: string | undefined;
-      for (let page = 0; page < PAGES; page++) {
-        const { items, nextCursor } = await this.read<EventRow>(
-          caller,
-          "events.list",
-          { order: "newest", limit: page ? 200 : 1, ...(cursor ? { cursor } : {}) },
-          signal,
-        );
-        // What this person may not see is left out, so a page can be empty with more behind it.
-        if (items[0]) return items[0].id;
-        if (!nextCursor) return 0;
-        cursor = nextCursor;
-      }
+      const id = await newestId((query) => this.read<EventRow>(caller, "events.list", query, signal));
+      if (id !== null) return id;
     }
     return this.streamHead(caller, signal);
   }
