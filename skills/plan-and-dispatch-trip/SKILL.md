@@ -21,7 +21,7 @@ metadata:
 
 `trips.undispatch` takes a dispatch back until the first stop is reached.
 
-**After a change to a dispatched trip**, its load or a place it goes to, look at `confirmations` on the trip: who still has something `waiting`, and what. Someone who hasn't confirmed may be driving to the old plan: suggest a call, the sooner the next stop the more so.
+**After a change to a dispatched trip**, its load or a place it goes to, look at `confirmations` on the trip: who still has something `waiting`, and what. Someone who hasn't confirmed may be driving to the old plan: suggest a call, the sooner the next stop the more so. Name the stop of each change, and the zone of a time that changed, so the call gets them right.
 - Nothing waiting doesn't prove that the driver knows. A change on a load or a facility takes a while to show: read the trip again after a minute. If it still doesn't show (the trip was under way before OllieFMS kept track, or the trip has no `confirmations` at all), suggest telling the driver.
 - Pay, office notes and stops already left ask for nothing, and neither does a change the driver made.
 - When the person says the driver was told, read the trip again and go through what is waiting with them. If all of it was told, record it with `trips.confirmFor` and the `planVersion` from that same reading. If something newer is there, it still has to be told.
