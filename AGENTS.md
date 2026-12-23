@@ -12,6 +12,8 @@ with the caller's own token.
   address: one protected resource. Never send it anywhere else, log it, or put it in a link.
 - **Operations come from the server's live `openapi.json`.** Don't write a tool by hand for one. Fix a poor
   description in the server.
+- **Nothing may cross companies.** One process can serve many. Anything learned with a token or about a person is kept
+  in an object made by `openSite`, never in a variable of a module, and a token goes only to the address it came in at.
 - **`src/rules.ts` places every operation** as a read, a change or a lasting change, and people let reads run
   unasked. The snapshot in `test/operations.test.ts` shows where a new one landed: check it before accepting.
 - **No secrets in a conversation.** Operations that take or give out one are withheld unless the operator turns
@@ -32,6 +34,8 @@ with the caller's own token.
 | `src/files.ts` | Upload and download links |
 | `src/events.ts` | The events extension: record changes and notifications |
 | `src/skills.ts`, `skills/` | The skills extension, with prompts and a tool for programs without it |
+| `src/site.ts` | What answers at one address, and all it remembers of the people there |
+| `src/companies.ts` | A site for each company, by the request's host name, when `OLLIE_URL` has `{tenant}` |
 | `src/http.ts`, `stdio.ts`, `cli.ts` | The two ways to run it |
 
 ## Working on it

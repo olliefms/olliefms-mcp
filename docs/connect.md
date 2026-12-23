@@ -29,7 +29,8 @@ program comes from, such as claude.ai. Allow it only if you started this yoursel
 
 ### Grok Bot
 
-> **Not tested yet.** No Grok Bot has connected to OllieFMS so far. These steps come from Grok's own pages on
+> **Only the sign-in is tested**, on 23 December 2026. We don't know yet that a Grok Bot can read and change
+> records. These steps come from Grok's own pages on
 > [connectors](https://docs.grok.com/grok-bot/computer-and-apps) and [MCP](https://docs.grok.com/grok-bot/mcp), read
 > on 23 December 2026.
 

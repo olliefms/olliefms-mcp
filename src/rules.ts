@@ -35,6 +35,7 @@ const LASTING_IDS = new Set([
   "webhooks.retryDelivery",
   "webhooks.update",
   "instance.tenants.create",
+  "instance.tenants.inviteOwner",
   "modules.connect",
   "tracking.linkSend",
   "tracking.linkRevoke",
@@ -68,6 +69,8 @@ const SECRET_IDS = new Set([
   "idp.clients.rotateSecret",
   "idp.users.issueLink",
   "idp.users.setPassword",
+  // Its link makes whoever opens it first the owner of a company.
+  "instance.tenants.inviteOwner",
   "modules.settings.put",
   "tracking.webhookCreate",
   "tracking.webhookRotate",
@@ -80,7 +83,7 @@ const takesSecret = (input: Schema) =>
 const givesSecret = (operation: Operation) =>
   operation.risk !== "read" &&
   (operation.answerFields.some((name) => /^(secret|clientSecret|password)$/.test(name)) ||
-    /holds a secret|shown in this response only/i.test(operation.description));
+    /holds a secret|response is a secret|shown in this response only/i.test(operation.description));
 
 /** Why an operation is not offered at all, or null when it is. */
 export function forbiddenHere(operation: Operation, options: { credentials: boolean }): string | null {

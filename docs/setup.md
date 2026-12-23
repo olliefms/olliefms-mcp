@@ -132,8 +132,9 @@ does not start with them.
 
 ### Grok Bot
 
-> **Not tested yet.** No Grok Bot has connected to OllieFMS so far. This comes from Grok's and Cursor's own pages,
-> read on 23 December 2026: Grok Bot signs in through Cursor's addresses.
+> **Only the sign-in is tested.** On 23 December 2026 a Grok Bot signed in as a driver. We don't know yet
+> that it can read and change records. The rest comes from Grok's and Cursor's own pages, read the same day: Grok Bot
+> signs in through Cursor's addresses.
 
 **Register it.** `IDP_CIMD` and `IDP_DCR` can stay off:
 
@@ -178,20 +179,74 @@ address to where it forwards.
 header with its calls. This server doesn't log it: look in your proxy's log. Add it to `OLLIE_MCP_ALLOWED_ORIGINS` only
 if it belongs to Grok or Cursor.
 
+## Many companies
+
+For a server with a tenancy module, where each company has its own address. One copy of this server answers at `/mcp`
+on all of them. If your OllieFMS serves one company, skip this.
+
+```sh
+OLLIE_URL=https://{tenant}.example.com
+```
+
+`{tenant}` stands for one whole first part of the host name, as in the server's own settings. In a shell, quote the
+value. Nothing else needs to be set, and a new company needs nothing done here.
+
+**The load balancer** sends `/mcp` and `/mcp/*` of every company's address here, and the rest where it goes now. It must
+pass on the `Host` header unchanged, because that is how this server knows the company. It takes no notice of
+`X-Forwarded-Host`. It also must not send `/.well-known/` here.
+
+**What it accepts.** A request whose host doesn't fit `OLLIE_URL` gets a 404, and nobody is asked about it. For one that
+fits, this server first asks OllieFMS at that address, without the person's token, whether the address is its own: the
+`resource` in `/.well-known/oauth-protected-resource/mcp` has to be exactly that address with `/mcp`. Only then does it
+pass a token on, and only to that address.
+
+| Answer | Why |
+| --- | --- |
+| 404 "There is no OllieFMS at this address" | The host doesn't fit, or OllieFMS doesn't know the address. If the log says that what answers there calls itself something else, `OLLIE_URL` differs from the addresses OllieFMS uses |
+| 403 "OllieFMS is suspended at this address" | The company is suspended |
+| 503 | OllieFMS can't be reached from here at that address, or too many addresses not seen before are asked for at once. The log says which, each at most once a minute |
+
+An answer like these is remembered for a few seconds, up to 15, so a company made just now may take that long.
+
+**Reaching OllieFMS.** Without `OLLIE_INTERNAL_URL`, this server calls each company's public address, so it has to be
+able to look those names up and connect to them. A private way there needs `{tenant}` in it too, such as
+`http://{tenant}.ollie.internal:3000`, and OllieFMS has to take those names for the same companies. One fixed internal
+address can't work: OllieFMS tells companies apart by the address it is called at.
+
+**What is kept apart.** Sign-ins, links to files, subscriptions and everything else held in memory are kept for each
+company by itself, and forgotten after an hour without requests. Only the list of OllieFMS's operations and its guide,
+which are public and name no company, are shared when they are the same. Of the eight uploads by link that
+run at once, one company gets at most four. Files sent inside a conversation, up to 20 MB a request, aren't counted.
+Lines in the log name the company's address.
+
+**Running it.**
+
+- Run exactly one copy, for the reason [below](#what-to-know). On Cloud Run and the like, set both the least and the
+  most instances to one, and keep the processor on between requests, or events sent to webhooks stop.
+- Let that copy take many requests at once, such as 500. Each program that follows events holds one open for minutes, and
+  Cloud Run's usual 80 would soon be taken. Give it memory to match, and watch how much it uses.
+- Limit requests by client address on `/mcp` at the load balancer. Anybody can ask for made-up names under your domain,
+  and each costs a question to OllieFMS. A crowd of them can keep out companies nobody has asked for since a restart.
+- An address of the operator's own, such as `admin.example.com`, fits `OLLIE_URL` like any other. Leave it out of the load
+  balancer's rule if agents shouldn't reach the operator's functions.
+- `/mcp/health` answers at any host name, so a health check can call it by IP address. It doesn't ask OllieFMS.
+- Allow long requests, five minutes or more: following events is one.
+- `login`, `logout` and `stdio` [on one computer](#on-one-computer) need one company's address in `OLLIE_URL`.
+
 ## Settings
 
 All are environment variables. An unknown `OLLIE_MCP_` name stops it from starting.
 
 | Name | Default | |
 | --- | --- | --- |
-| `OLLIE_URL` | required | The address people open OllieFMS at, with no path. The same as the server's `API_RESOURCE` (its `PUBLIC_BASE_URL` when unset) |
-| `OLLIE_INTERNAL_URL` | `OLLIE_URL` | Where this server reaches OllieFMS, such as `http://olliefms:3000` on a private network. Plain http there is only as private as that network |
+| `OLLIE_URL` | required | The address people open OllieFMS at, with no path. The same as the server's `API_RESOURCE` (its `PUBLIC_BASE_URL` when unset). With `{tenant}`, every company's: see [Many companies](#many-companies) |
+| `OLLIE_INTERNAL_URL` | `OLLIE_URL` | Where this server reaches OllieFMS, such as `http://olliefms:3000` on a private network. Plain http there is only as private as that network. Has `{tenant}` exactly when `OLLIE_URL` does |
 | `OLLIE_MCP_HOST` | `127.0.0.1` | The address to listen on. The container uses `0.0.0.0` |
 | `OLLIE_MCP_PORT` | `3100` | |
 | `OLLIE_MCP_TOOLS` | `common` | `common`: about 25 tools, with the rest found by name. `all`: a tool for each operation, for programs that search tools themselves. That is nearly 400, too many for most |
 | `OLLIE_MCP_CREDENTIAL_TOOLS` | `off` | `on` also offers the operations that take or give out passwords and secrets: setting a password, registering a client, registering or pairing a tablet, creating a webhook, mail server settings. What passes through an agent stays in its history, often on someone else's computers |
 | `OLLIE_MCP_WEBHOOKS` | `on` | Lets an agent have events sent to an https address of its own. The address is checked first, and private networks are refused. `off` leaves following by stream and by polling |
-| `OLLIE_MCP_ALLOWED_ORIGINS` | none | Other sites whose pages may call this server from a browser, separated by commas. List them in the server's `CORS_ORIGINS` as well, or they can't sign in |
+| `OLLIE_MCP_ALLOWED_ORIGINS` | none | Other sites whose pages may call this server from a browser, separated by commas. List them in the server's `CORS_ORIGINS` as well, or they can't sign in. With many companies, `{tenant}` as the first part means that company's own page only |
 | `OLLIE_MCP_UPLOAD_MAX_MB` | `25` | The largest upload by link. Keep it the same as the server's `DOCUMENT_MAX_MB` |
 | `OLLIE_MCP_WEBHOOK_TEST_ORIGINS` | none | For development only: addresses exempt from the https and private-network rules |
 
@@ -217,8 +272,7 @@ All are environment variables. An unknown `OLLIE_MCP_` name stops it from starti
   server first, or both together: it reads OllieFMS's operations again every ten minutes, and only a current version
   knows which new ones to keep from agents. The first OllieFMS with pairing codes for tablets is one such. If your proxy still sends
   `/.well-known/oauth-protected-resource/mcp` here, take that out, or nobody can sign in.
-- **Several tenants.** Each tenant's address needs a copy of its own, with that address as `OLLIE_URL`. Leave
-  `OLLIE_INTERNAL_URL` out: the server tells tenants apart by the address it is called at.
+- **Several tenants.** One copy can serve them all: see [Many companies](#many-companies).
 - **Its log** has problems only: no tokens, links or records.
 
 ## On one computer
