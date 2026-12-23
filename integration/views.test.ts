@@ -143,7 +143,7 @@ it("shows a trip with its stops, in each stop's own time", async () => {
         { name: "Shipping desk", phone: "901-555-0100", forDrivers: true },
         { name: "Pat Lee", email: "pat@example.com" },
       ],
-    } as never);
+    });
   const from = await facility("Shipper", "Memphis", "TN", "America/Chicago");
   const to = await facility("Receiver", "Denver", "CO", "America/Denver");
   const truck = await ollie.trucks.create({ unitNumber: `V-${run}` });
