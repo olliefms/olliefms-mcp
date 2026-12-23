@@ -80,6 +80,8 @@ const givesSecret = (operation: Operation) =>
 export function forbiddenHere(operation: Operation, options: { credentials: boolean }): string | null {
   const { id } = operation;
   if (id.startsWith("push.")) return "It is for a browser's own push notifications.";
+  // The server refuses it from anyone else, whatever they may do.
+  if (/^For a truck device\./.test(operation.description)) return "It is for the tablet in a truck.";
   if (id === "system.actions") return "It describes this API to programs.";
   // A person can be made without a password, and sent a link to choose one from the app.
   if (id === "idp.users.create" && !options.credentials) {

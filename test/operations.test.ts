@@ -55,6 +55,9 @@ describe("the catalog", () => {
     expect(catalog.withheld.has("devices.createPairingCode")).toBe(true);
     // Public: only the tablet itself trades its code for a secret.
     expect(withCredentials.operations.has("devices.pair")).toBe(false);
+    // The server takes these from a tablet only.
+    for (const id of ["me.changes", "me.reportHealth"])
+      expect(withCredentials.withheld.get(id), id).toContain("tablet");
     expect(operation("idp.users.create").input.properties).not.toHaveProperty("password");
     // One nobody has listed yet, from a newer server.
     const code = withCredentials.operations.get("devices.createPairingCode") as Operation;
