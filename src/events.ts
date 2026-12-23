@@ -25,6 +25,9 @@ export type EventRow = {
   onBehalfOfUserId: string | null;
   /** The program that acted. Null when there was none; missing from a server older than this field. */
   clientId?: string | null;
+  /** Names, from server 299cba3 on. Null where this person isn't told, or there is none. */
+  actorName?: string | null;
+  clientName?: string | null;
   severity: string;
   payload: Record<string, unknown>;
 };
@@ -260,6 +263,14 @@ export class Events {
           .string()
           .nullable()
           .describe("The id of the program it was done with, a web address for some. Null when not known"),
+        who: z
+          .string()
+          .nullable()
+          .describe("Who made the change, by name. Null for the system, and where your person isn't told"),
+        programName: z
+          .string()
+          .nullable()
+          .describe("The program's name. (unverified) after it means that the program chose it itself"),
         details: z.record(z.string(), z.unknown()),
       }),
       check: async (ctx, { kinds, recordId, types, includeOwn }, cursor) => {
@@ -302,6 +313,8 @@ export class Events {
                 byYou: whose(e, caller).byYou,
                 byThisProgram: whose(e, caller).byThisProgram,
                 program: e.clientId ?? null,
+                who: e.actorName ?? null,
+                programName: e.clientName ?? null,
                 details: e.payload,
               },
             })),

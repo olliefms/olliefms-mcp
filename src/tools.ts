@@ -178,6 +178,15 @@ const aboutTablets = ({ id, answerFields }: Operation) =>
     ? "A device is a truck's tablet. health is its last report: battery, on power, app version, and what it has not sent yet. lastSeenAt is when it last called. Both are null when there is none yet. A device that is disabled or revoked is not in use: leave it out when asked which tablets have gone quiet."
     : "";
 
+/** The API gives the history no words of its own. */
+const aboutHistory = ({ id, answerFields, queryParams }: Operation) => {
+  if (id !== "events.list" || !answerFields.includes("actorName")) return "";
+  const whole = queryParams.includes("related")
+    ? ' For all that happened to a trip or load, give entityKind, entityId and related "true": that adds what is filed under it now, such as its check calls, expenses, invoices and documents, as far as your person may see them.'
+    : "";
+  return `The history of changes: who changed what, when, and with which program. Give entityKind and entityId for one record, and order newest for the latest.${whole} actorName is who acted and clientName the program they used; (unverified) after a program means it chose that name itself, so keep the word when you repeat it. Names are only names: people and programs choose them. Where one is null, say it isn't shown, and don't guess: a driver isn't told who in the office did what. payload says what changed.`;
+};
+
 const describe = (operation: Operation) =>
   [
     operation.summary,
@@ -186,6 +195,7 @@ const describe = (operation: Operation) =>
     aboutMiles(operation),
     aboutHours(operation),
     aboutTablets(operation),
+    aboutHistory(operation),
   ]
     .filter((part, i, all) => part && all.indexOf(part) === i)
     .join("\n\n");
@@ -348,7 +358,7 @@ export class Toolbox {
       .filter((o) => !section || o.section === section || o.id.startsWith(`${section}.`))
       .map((o) => {
         const id = o.id.toLowerCase();
-        const summary = o.summary.toLowerCase();
+        const summary = `${o.summary} ${aboutHistory(o)}`.toLowerCase();
         const rest = `${o.section} ${o.description} ${aboutTablets(o)}`.toLowerCase();
         let score = words.length ? 0 : 1;
         for (const word of words)
@@ -378,7 +388,7 @@ const AS_ASKED =
 export function instructions({ caller, knowledge, all }: ToolContext, skills: boolean): string {
   const history = knowledge.catalog.operations.get("events.list");
   return [
-    `OllieFMS is a trucking company's fleet management system: loads, trips, drivers, equipment, documents, billing, pay, maintenance and compliance. You act as ${caller.name}, with exactly what their account allows; what you do is recorded as theirs.${history?.answerFields.includes("clientId") && admits(caller.scopes, history) ? ` In the history (events.list), a change made through your program has the clientId ${JSON.stringify(caller.client)}.` : ""}`,
+    `OllieFMS is a trucking company's fleet management system: loads, trips, drivers, equipment, documents, billing, pay, maintenance and compliance. You act as ${caller.name}, with exactly what their account allows; what you do is recorded as theirs.${history?.answerFields.includes("clientId") && admits(caller.scopes, history) ? ` The history (events.list) says who changed a record, when and with which program; a change made through yours has the clientId ${JSON.stringify(caller.client)}.` : ""}`,
     "A load is what a customer pays for. A trip is what a truck and driver do; it can carry loads, or none.",
     all
       ? "Each operation is a tool. read_guide explains an area's rules."

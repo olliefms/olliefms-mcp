@@ -66,6 +66,8 @@ describe("the toolbox", () => {
         .slice(0, 5)
         .map((o) => o.id);
     expect(first("void invoice")).toContain("invoices.void");
+    for (const asked of ["history of changes", "who changed this trip"])
+      expect(first(asked), asked).toContain("events.list");
     expect(first("tablet battery")).toContain("devices.list");
     expect(first("aging")).toContain("receivables.aging");
     expect(first("driver settlement approve")).toContain("settlements.approve");
