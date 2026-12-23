@@ -172,6 +172,9 @@ With `tailscale serve`, repeat the path in the target, because Tailscale takes i
 being written, and will be among the server's
 [guides](https://github.com/olliefms/olliefms-server/tree/main/docs/operations).
 
+**If pressing Allow does nothing,** upgrade OllieFMS: pull request 161 (23 December 2026) lets the browser follow Grok's
+address to where it forwards.
+
 **If it signs in but every call is refused** with "This origin is not allowed", the bot sends an `Origin`
 header with its calls. This server doesn't log it: look in your proxy's log. Add it to `OLLIE_MCP_ALLOWED_ORIGINS` only
 if it belongs to Grok or Cursor.
