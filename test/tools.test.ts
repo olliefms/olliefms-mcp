@@ -47,6 +47,22 @@ describe("the toolbox", () => {
     expect((await run(false)).isError).toBe(true);
   });
 
+  it("says how to read the history, where the server names who and what acted", () => {
+    const { fetch } = fakeFetch({});
+    const history = operation("events.list");
+    const about = (o: ReturnType<typeof operation>) =>
+      JSON.parse(box(fetch).explainOperation(o)).about as string;
+    expect(about(history)).toContain("clientName is the program");
+    expect(about(history)).toContain("related");
+    const without = (gone: string[]) => ({
+      ...history,
+      answerFields: history.answerFields.filter((f) => !gone.includes(f)),
+      queryParams: history.queryParams.filter((q) => !gone.includes(q)),
+    });
+    expect(about(without(["related"]))).not.toContain("related");
+    expect(about(without(["actorName"]))).not.toContain("actorName");
+  });
+
   it("asks for miles to be left to the server, where the server works them out", () => {
     const { fetch } = fakeFetch({});
     const about = (id: string) => box(fetch).explainOperation(operation(id));
@@ -66,6 +82,10 @@ describe("the toolbox", () => {
         .slice(0, 5)
         .map((o) => o.id);
     expect(first("void invoice")).toContain("invoices.void");
+    expect(first("history of changes")).toContain("events.list");
+    expect(first("audit log")).toContain("events.list");
+    for (const asked of ["trip expenses", "documents for a load", "change the driver on a trip"])
+      expect(first(asked), asked).not.toContain("events.list");
     expect(first("tablet battery")).toContain("devices.list");
     expect(first("aging")).toContain("receivables.aging");
     expect(first("driver settlement approve")).toContain("settlements.approve");

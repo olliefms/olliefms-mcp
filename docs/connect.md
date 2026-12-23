@@ -46,7 +46,7 @@ program comes from, such as claude.ai. Allow it only if you started this yoursel
 - "Let our trucks' tablets send photos, except truck 12." It asks before it changes what tablets may do. It never
   sees the code that pairs a tablet.
 - "Which tablets are low on battery, or haven't reported today?"
-- "What did you change today?" The history says which program made each change, if
+- "Who changed this trip, and with what?" "What did you change today?" The history names the person and the program, if
   your account may read it.
 
 Tables, trips and the place for a file appear in programs that show MCP Apps. Elsewhere the agent answers in words, and

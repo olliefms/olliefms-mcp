@@ -295,6 +295,12 @@ describe("a day's work", () => {
       hours: { ...hours, driveMinutes: 390 },
     });
     expect(again.failed, again.text).toBe(false);
+    // The trip's history tells the office who did it, and with what.
+    const history = { entityKind: "trip", entityId: id, related: true, order: "newest", limit: 200 };
+    const told = (await use(owner, "read_data", { operation: "events.list", input: history })).json();
+    const calls = told.items.filter((e: { entityKind: string }) => e.entityKind === "check_call");
+    expect(calls.length).toBeGreaterThan(0);
+    expect(calls[0]).toMatchObject({ actorName: expect.any(String), clientName: "Test agent" });
     const remaining = await use(driver, "read_data", { operation: "hos.available", input: {} });
     expect(remaining.text).toContain("390");
     expect(remaining.text.replace(/\s/g, "")).toContain('"recapMinutes":[300,200]');
@@ -481,6 +487,11 @@ describe("events", () => {
     for await (const event of subscription) {
       expect(event.data).toMatchObject({ type: "load.updated", recordId: loadId });
       expect(event.data).toMatchObject({ byYou: true, byThisProgram: true, program: "agent" });
+      expect(event.data).toMatchObject({
+        whoKind: "user",
+        who: expect.any(String),
+        programName: "Test agent",
+      });
       expect(event.data.details).toMatchObject({ after: { notes: `by ${delivery}` } });
       break;
     }
