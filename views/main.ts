@@ -324,7 +324,7 @@ const ENDS: Record<string, string> = {
   taken_back: "the trip was taken back",
   cancelled: "the trip was canceled",
   tonu: "the truck was not used",
-  reassigned: "the trip went to another driver",
+  reassigned: "they are no longer on this trip",
 };
 /** A driver who may not know of a change yet. */
 function unconfirmed({ driver, waiting }: Confirmation): HTMLElement | false {

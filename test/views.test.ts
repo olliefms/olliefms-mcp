@@ -78,3 +78,8 @@ it("never passes off tips it couldn't read as none", async () => {
   expect(without.page).not.toHaveProperty("tips");
   expect(without.said).toContain('"tips":"not available');
 });
+
+it("points a driver's agent to the changes that wait, which only the office sees on the trip", async () => {
+  const none = () => Response.json({ items: [] });
+  expect((await showTrip(none)).said).toContain("me.tripChanges");
+});

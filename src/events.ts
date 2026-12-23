@@ -187,7 +187,7 @@ export class Events {
 
     extension.registerEvent("notification", {
       description:
-        "Something OllieFMS thinks this person should know: a truck running late, a permit about to expire, an invoice that did not arrive, maintenance due.",
+        "Something OllieFMS thinks this person should know: a truck running late, a permit about to expire, an invoice that did not arrive, maintenance due. For trip.changed, read me.tripChanges: it has every change the driver has yet to confirm, and this only the latest.",
       inputSchema: notificationInput,
       payloadSchema: z.object({
         type: z.string(),

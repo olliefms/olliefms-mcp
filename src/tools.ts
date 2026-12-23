@@ -181,9 +181,9 @@ const aboutTablets = ({ id, answerFields }: Operation) =>
 /** The office counts on these, so an agent that tidies them away leaves a driver heading to the wrong place. */
 const CONFIRMING: Record<string, string> = {
   "me.confirmTrip":
-    "Only after you have told the person each change, the old and the new, and they said they know. Reading the changes yourself is not that. Send the version you told them. If the answer still has something waiting, it is newer: tell them that too.",
+    "Only after you have told the person every change me.tripChanges lists for the trip, the old and the new, and they said they know. Reading the changes yourself is not that. Send the version from that same answer, never one from a notification, which names only the latest changes, or a trip's planVersion: either would confirm what the person never heard. If the answer still has something waiting, it is newer: tell them that too.",
   "trips.confirmFor":
-    "Only when the person says that they, or somebody in the office, told this driver. That the driver's app was sent the change is not that. Send the version the driver was told of.",
+    "Only when the person says that this driver was told. That the driver's app was sent the change is not that. First read the trip's confirmations and planVersion together, and go through everything waiting for that driver with the person: if all of it was told, send that planVersion. If any of it wasn't, or came later, don't confirm: the driver has to hear it first.",
 };
 
 /** The API gives the history no words of its own. */

@@ -206,6 +206,10 @@ it("shows a trip with its stops, in each stop's own time", async () => {
   await view.getByRole("button", { name: "Refresh" }).click();
   await view.getByText("Near Little Rock").waitFor();
   await view.getByText("Dee Driver has not confirmed: trip notes. Waiting since").waitFor();
+  const other = await ollie.drivers.create({ name: "Sam Second" });
+  await ollie.trips.update(trip.id, { driverId: other.id });
+  await view.getByRole("button", { name: "Refresh" }).click();
+  await view.getByText("Dee Driver has not confirmed: they are no longer on this trip.").waitFor();
   await picture("trip");
 });
 

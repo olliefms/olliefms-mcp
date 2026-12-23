@@ -207,6 +207,10 @@ export function registerViews(server: McpServer, box: Toolbox, all: boolean): vo
           text(
             JSON.stringify({
               ...value,
+              ...(!("confirmations" in value) &&
+                box.operations.has("me.tripChanges") && {
+                  changes: "me.tripChanges says whether the driver has yet to confirm any",
+                }),
               checkCalls: recent ?? "could not be read",
               tips:
                 advice?.map(({ more, ...place }) => ({
@@ -290,7 +294,6 @@ const TRIP = [
   "deadheadMilesSource",
   "notes",
   "origin.facility",
-  "planVersion",
   "confirmations",
   ...[
     "type",

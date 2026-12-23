@@ -12,7 +12,7 @@ metadata:
    Tips from drivers aren't in it: where `facilityTips.list` may be used, read it with `needsReview` true, to the end too: the oldest come first. An unchecked hazard counts as "now".
 3. For each item in "now", look at the record before you report it (`loads.get`, `trips.get`, and `trips.stops` for the times). An ETA or a check call may have come in since.
    A tip that is right is marked so with `facilityTips.update` `checked`; a wrong one is corrected there, or hidden with `hidden` true and a `hiddenReason`. Ask first: every driver sent there reads it. Not everyone who reads tips may change them; then say a dispatcher or fleet manager can.
-   `trip_unconfirmed` means a driver hasn't said they know of a change: `confirmations` on the trip has what it is. It wants a call to the driver. `trips.confirmFor` only records that somebody made it, so never offer it as the way to clear the item.
+   `trip_unconfirmed` means a driver hasn't said they know of a change: `confirmations` on the trip has what it is. It wants a call to the driver. `trips.confirmFor` only records that somebody made it, so never offer it as the way to clear the item. Drivers who don't use an app of their own aren't listed: their trips' `confirmations` still tell.
 4. Report one line an item: what is wrong, which load, trip or truck by its number, since when, and what would settle it. Each item's `operations` names what can be done about it.
 5. Offer to do the ones that only need an entry. Ask before anything that reaches a driver, a customer or a vendor.
 
