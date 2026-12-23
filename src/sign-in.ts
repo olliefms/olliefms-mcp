@@ -1,6 +1,8 @@
 /** OllieFMS's own page on signing in to this address. It names the address exactly as people type it. */
 export const RESOURCE_METADATA = "/.well-known/oauth-protected-resource/mcp";
 
+/** Everything the company has on record, at once. No tool here gives it, so no program needs to be let near it. */
+const NEVER_ASKED = /(^|:)company:export$/;
 const FRESH_MS = 5 * 60_000;
 const RETRY_MS = 15_000;
 
@@ -47,7 +49,7 @@ export class SignIn {
         resource?: string;
         scopes_supported?: string[];
       };
-      this.scopes = scopes_supported ?? [];
+      this.scopes = (scopes_supported ?? []).filter((scope) => !NEVER_ASKED.test(scope));
       this.until = this.now() + FRESH_MS;
       if (resource !== `${this.config.url}/mcp`)
         this.log(

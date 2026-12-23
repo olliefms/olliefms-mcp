@@ -59,8 +59,8 @@ describe("the catalog", () => {
     for (const id of ["me.changes", "me.reportHealth"])
       expect(withCredentials.withheld.get(id), id).toContain("tablet");
     // Everything the company has, in one link.
-    for (const id of ["export.records", "export.files"])
-      expect(withCredentials.withheld.get(id), id).toContain("An owner downloads it");
+    for (const id of ["export.get", "export.records", "export.files"])
+      expect(withCredentials.withheld.get(id), id).toContain("An owner can get it");
     expect(operation("idp.users.create").input.properties).not.toHaveProperty("password");
     // One nobody has listed yet, from a newer server.
     const code = withCredentials.operations.get("devices.createPairingCode") as Operation;

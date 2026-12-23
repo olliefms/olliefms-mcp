@@ -30,6 +30,13 @@ it("asks once for everyone, and keeps the answer", async () => {
   expect(lines).toEqual([]);
 });
 
+it("has nobody ask for the whole company's records", async () => {
+  const { signIn } = start({
+    body: { ...good.body, scopes_supported: ["x:loads:read", "x:company:export", "company:export"] },
+  });
+  expect(await signIn.allScopes()).toEqual(["x:loads:read"]);
+});
+
 it("gets over a restart, and keeps what it knew meanwhile", async () => {
   const { signIn, asked, lines, clock } = start(good, { status: 503 }, new TypeError("refused"), good);
   await signIn.allScopes();

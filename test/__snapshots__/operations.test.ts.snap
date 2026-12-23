@@ -7,6 +7,7 @@ exports[`the catalog > keeps passwords and secrets out of conversations unless t
   "devices.rotateSecret",
   "email.smtpSet",
   "export.files",
+  "export.get",
   "export.records",
   "idp.clients.create",
   "idp.clients.rotateSecret",

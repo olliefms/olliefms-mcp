@@ -1,5 +1,7 @@
+import { EventsError } from "@modelcontextprotocol/server/ext/events";
 import { describe, expect, it } from "vitest";
-import { type EventRow, newestId, whose } from "../src/events.js";
+import { RefusedError } from "../src/api.js";
+import { type EventRow, newestId, refusedTo, whose } from "../src/events.js";
 import { caller } from "./fixtures.js";
 
 const event = (over: Partial<EventRow>) =>
@@ -52,4 +54,13 @@ describe("where to follow from", () => {
     expect(await newestId(list(10_000, 1).read)).toBeNull();
     expect(await newestId(list(1_000, 1_000, true).read)).toBeNull();
   });
+});
+
+it("ends a subscription for somebody shut out, but not for a company that is closed for now", () => {
+  const refusal = (type: string) =>
+    refusedTo(caller(), new RefusedError("events.list", 403, { type: `https://x/problems/${type}` }, null));
+  expect(refusal("insufficient-scope")).toBeInstanceOf(EventsError);
+  for (const type of ["company-closed", "tenant-suspended"])
+    expect(refusal(type)).not.toBeInstanceOf(EventsError);
+  expect(String(refusal("company-closed"))).toContain("is closed or suspended");
 });
