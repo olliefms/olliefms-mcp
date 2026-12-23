@@ -70,9 +70,11 @@ const SECRET_IDS = new Set([
 ]);
 const takesSecret = (input: Schema) =>
   Object.keys(input.properties ?? {}).some((name) => /^(password|secret|clientSecret)$/.test(name));
+// A newer server may hand out a kind of secret not listed above. Its own words say so.
 const givesSecret = (operation: Operation) =>
   operation.risk !== "read" &&
-  operation.answerFields.some((name) => /^(secret|clientSecret|password)$/.test(name));
+  (operation.answerFields.some((name) => /^(secret|clientSecret|password)$/.test(name)) ||
+    /holds a secret|shown in this response only/i.test(operation.description));
 
 /** Why an operation is not offered at all, or null when it is. */
 export function forbiddenHere(operation: Operation, options: { credentials: boolean }): string | null {

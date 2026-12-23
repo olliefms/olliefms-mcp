@@ -139,7 +139,7 @@ All are environment variables. An unknown `OLLIE_MCP_` name stops it from starti
 | `OLLIE_INTERNAL_URL` | `OLLIE_URL` | Where this server reaches OllieFMS, such as `http://olliefms:3000` on a private network. Plain http there is only as private as that network |
 | `OLLIE_MCP_HOST` | `127.0.0.1` | The address to listen on. The container uses `0.0.0.0` |
 | `OLLIE_MCP_PORT` | `3100` | |
-| `OLLIE_MCP_TOOLS` | `common` | `common`: about 25 tools, with the rest found by name. `all`: a tool for each operation, for programs that search tools themselves. That is some 370, too many for most |
+| `OLLIE_MCP_TOOLS` | `common` | `common`: about 25 tools, with the rest found by name. `all`: a tool for each operation, for programs that search tools themselves. That is nearly 400, too many for most |
 | `OLLIE_MCP_CREDENTIAL_TOOLS` | `off` | `on` also offers the operations that take or give out passwords and secrets: setting a password, registering a client, registering or pairing a tablet, creating a webhook, mail server settings. What passes through an agent stays in its history, often on someone else's computers |
 | `OLLIE_MCP_WEBHOOKS` | `on` | Lets an agent have events sent to an https address of its own. The address is checked first, and private networks are refused. `off` leaves following by stream and by polling |
 | `OLLIE_MCP_ALLOWED_ORIGINS` | none | Other sites whose pages may call this server from a browser, separated by commas. List them in the server's `CORS_ORIGINS` as well, or they can't sign in |
@@ -161,8 +161,9 @@ All are environment variables. An unknown `OLLIE_MCP_` name stops it from starti
   renew their subscriptions and carry on from where they were.
 - **Events and links use the person's last token.** When it ends, events wait, and nothing is lost, until the
   program signs in afresh.
-- **Upgrades.** Upgrade OllieFMS first when this guide asks for a newer server. Otherwise the order doesn't matter: it
-  reads the server's operations again every ten minutes. If your proxy still sends
+- **Upgrades.** Upgrade OllieFMS first when this guide asks for a newer server. Otherwise upgrade this
+  server first, or both together: it reads OllieFMS's operations again every ten minutes, and only a current version
+  knows which new ones to keep from agents. The first OllieFMS with pairing codes for tablets is one such. If your proxy still sends
   `/.well-known/oauth-protected-resource/mcp` here, take that out, or nobody can sign in.
 - **Several tenants.** Each tenant's address needs a copy of its own, with that address as `OLLIE_URL`. Leave
   `OLLIE_INTERNAL_URL` out: the server tells tenants apart by the address it is called at.

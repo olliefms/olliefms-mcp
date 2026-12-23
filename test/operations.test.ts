@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { admits, type Risk } from "../src/operations.js";
+import { admits, type Operation, type Risk } from "../src/operations.js";
+import { forbiddenHere } from "../src/rules.js";
 import { SkillShelf } from "../src/skills.js";
 import { COMMON } from "../src/tools.js";
 import { catalog, operation, withCredentials } from "./fixtures.js";
@@ -39,6 +40,11 @@ describe("the catalog", () => {
     // Public: only the tablet itself trades its code for a secret.
     expect(withCredentials.operations.has("devices.pair")).toBe(false);
     expect(operation("idp.users.create").input.properties).not.toHaveProperty("password");
+    // One nobody has listed yet, from a newer server.
+    const code = withCredentials.operations.get("devices.createPairingCode") as Operation;
+    const unknown = { ...code, id: "gates.createCode" };
+    expect(forbiddenHere(unknown, { credentials: false })).toContain("secret");
+    expect(forbiddenHere(unknown, { credentials: true })).toBeNull();
   });
 });
 
