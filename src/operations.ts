@@ -35,6 +35,8 @@ export interface Operation {
   /** The body's fields sit beside the others, unless the body is not a plain object: then it is `body`. */
   bodyFields: string[] | null;
   bodyRequired: boolean;
+  /** Whether it is saved once by an id that comes with it. */
+  submission: boolean;
   /** The media types a `file` body may have. */
   fileTypes: string[];
   answer: "json" | "file" | "empty";
@@ -193,6 +195,10 @@ function compile(
     if (bodyRequired) required.push(EXTRA.file);
   }
 
+  // Made here, and never asked of an agent (submissionOf in tools.ts).
+  const submission = Boolean(properties.submissionId) && method === "post";
+  if (submission) delete properties.submissionId;
+
   const answerTypes = Object.keys(success?.content ?? {});
   const json = success?.content?.["application/json"]?.schema;
   const { fields, lines, paged, listed } = answerOf(json && inline(json, all));
@@ -206,12 +212,18 @@ function compile(
     description,
     scopes: raw["x-required-scopes"].map((s) => (s.startsWith(prefix) ? s.slice(prefix.length) : s)),
     risk: riskOf(id, method),
-    input: { type: "object", properties, required: [...new Set(required)], additionalProperties: false },
+    input: {
+      type: "object",
+      properties,
+      required: [...new Set(required)].filter((name) => !submission || name !== "submissionId"),
+      additionalProperties: false,
+    },
     pathParams: named("path").map((p) => p.name),
     queryParams: named("query").map((p) => p.name),
     body,
     bodyFields,
     bodyRequired,
+    submission,
     fileTypes: body === "file" ? types : [],
     // A read that names no JSON is a file, whether or not its type is written down.
     answer: json ? "json" : answerTypes.length || method === "get" ? "file" : "empty",
@@ -219,7 +231,8 @@ function compile(
     lines,
     paged,
     listed,
-    repeatable: named("header").some((p) => p.name.toLowerCase() === "idempotency-key"),
+    // A key used again would bring back the first report's answer for a corrected one.
+    repeatable: !submission && named("header").some((p) => p.name.toLowerCase() === "idempotency-key"),
   };
   if (!operation.summary) operation.summary = id;
   return operation;

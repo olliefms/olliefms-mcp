@@ -41,6 +41,7 @@ program comes from, such as claude.ai. Allow it only if you started this yoursel
   "What do other drivers say about this place?" "Tell the next driver the gate is on Elm Street."
 - "Did anything change on my trip?" It tells you the old and the new, and lets the office know once you say you've got it.
   For the office: "Who hasn't confirmed the new appointment?"
+- "Take me through my pre-trip." It asks, you look and answer, and nothing is sent until you type your name.
 - "I have the signed delivery receipt for that load." It gives you a place to choose the file.
 - "Tell me when a truck is running late." Your program has to support MCP events. It
   hears what other people did and what you did in the app, but not its own changes, unless it asks for them. If you

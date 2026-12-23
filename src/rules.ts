@@ -29,6 +29,9 @@ const LASTING_IDS = new Set([
   // A driver's word that they know of a change. It can't be taken back, and nobody asks them again.
   "me.confirmTrip",
   "trips.confirmFor",
+  // A driver's signature, and the carrier's certification on the reports that name the defect.
+  "me.reviewInspection",
+  "maintenance.complete",
   "webhooks.retryDelivery",
   "webhooks.update",
   "instance.tenants.create",
@@ -91,6 +94,9 @@ export function forbiddenHere(operation: Operation, options: { credentials: bool
     delete operation.input.properties?.password;
     return null;
   }
+  // Left out, the server takes it that the driver saw every repair certified up to the moment they signed.
+  if (id === "me.reviewInspection" && operation.input.properties?.readAt)
+    operation.input.required = [...(operation.input.required ?? []), "readAt"];
   if (!options.credentials && (SECRET_IDS.has(id) || takesSecret(operation.input) || givesSecret(operation)))
     return "It takes or gives out a password or a secret, which should not pass through an agent's conversation. Do it in the OllieFMS app.";
   return null;

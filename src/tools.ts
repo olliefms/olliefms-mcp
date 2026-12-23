@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import {
   type CallToolResult,
   fromJsonSchema,
@@ -178,12 +179,20 @@ const aboutTablets = ({ id, answerFields }: Operation) =>
     ? "A device is a truck's tablet. health is its last report: battery, on power, app version, and what it has not sent yet. lastSeenAt is when it last called. Both are null when there is none yet. A device that is disabled or revoked is not in use: leave it out when asked which tablets have gone quiet."
     : "";
 
-/** The office counts on these, so an agent that tidies them away leaves a driver heading to the wrong place. */
-const CONFIRMING: Record<string, string> = {
+/** People rely on somebody having said these. An agent that says them by itself hides a driver who doesn't know, or a bad brake. */
+const SOMEBODYS_WORD: Record<string, string> = {
   "me.confirmTrip":
     "Only after you have told the person every change me.tripChanges lists for the trip, the old and the new, and they said they know. Reading the changes yourself is not that. Send the version from that same answer, never one from a notification, which names only the latest changes, or a trip's planVersion: either would confirm what the person never heard. If the answer still has something waiting, it is newer: tell them that too.",
   "trips.confirmFor":
     "Only when the person says that this driver was told. That the driver's app was sent the change is not that. First read the trip's confirmations and planVersion together, and go through everything waiting for that driver with the person: if all of it was told, send that planVersion. If any of it wasn't, or came later, don't confirm: the driver has to hear it first.",
+  "me.submitInspection":
+    "This is the driver's own signature, saying that they inspected the equipment. Send only what they told you they found: never answer an item for them. Read the report back, show them the words they sign (me.inspectionForm, statements), and send signedName as they typed it for this report. If no answer comes, send the same again with nothing changed, inspectedAt included: with a new time it is a second report.",
+  "me.reviewInspection":
+    "This is the driver's own signature. Only after you have told them every defect on the report and whether it is certified as dealt with, shown them the words they sign (me.inspectionForm, statements.review), and they typed their name for it. readAt is when you read the report you told them of: a repair certified after that is one they haven't heard about.",
+  "maintenance.complete":
+    "Where the record names defects, this certifies on the drivers' inspection reports that they were repaired, in your person's name. Only when they say that the work was done.",
+  "maintenance.defects.close":
+    "This certifies on the drivers' inspection reports that the defect needs no repair, in your person's name. Only when they decided that, with their own reason as the note.",
 };
 
 /** The API gives the history no words of its own. */
@@ -208,7 +217,7 @@ const describe = (operation: Operation) =>
     aboutHours(operation),
     aboutTablets(operation),
     aboutHistory(operation),
-    CONFIRMING[operation.id],
+    SOMEBODYS_WORD[operation.id],
   ]
     .filter((part, i, all) => part && all.indexOf(part) === i)
     .join("\n\n");
@@ -238,6 +247,22 @@ export function nearest(name: string, among: Iterable<string>, count = 3): strin
     .sort((a, b) => b[0] - a[0])
     .slice(0, count)
     .map(([, other]) => other);
+}
+
+/**
+ * The id a report is saved once by. An agent that made it up might use one twice, and the second report would be
+ * taken for the first and lost. From the contents, the same report sent again is the same, and another one isn't.
+ */
+function submissionOf(caller: Caller, operation: Operation, input: Record<string, unknown>): string {
+  const sorted = (_: string, value: unknown) =>
+    value && typeof value === "object" && !Array.isArray(value)
+      ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => (a < b ? -1 : 1)))
+      : value;
+  const hash = createHash("sha256")
+    .update(JSON.stringify([caller.id, operation.id, input], sorted))
+    .digest("hex");
+  // Marked as a UUID of one's own making (version 8).
+  return `${hash.slice(0, 8)}-${hash.slice(8, 12)}-8${hash.slice(13, 16)}-8${hash.slice(17, 20)}-${hash.slice(20, 32)}`;
 }
 
 /** Everything a caller may do, and how it is done. One is made for each request. */
@@ -270,7 +295,13 @@ export class Toolbox {
     const checked = await schemaOf(operation, this.context.files)["~standard"].validate(
       asFilters(operation, given),
     );
-    return checked.issues ? failure(this.explain(operation, given, checked.issues)) : null;
+    if (checked.issues) return failure(this.explain(operation, given, checked.issues));
+    // It would certify repairs by way of a plain change, which a program may let through unasked.
+    if (operation.id === "maintenance.create" && given.complete && (given.defectIds as unknown[])?.length)
+      return failure(
+        "Nothing was done: work that repaired defects isn't recorded as done in one step here, as that certifies the repair. Create the order without complete, then use maintenance.complete once the person says that the work was done.",
+      );
+    return null;
   }
 
   uploadLink(operation: Operation, input: Record<string, unknown>) {
@@ -300,6 +331,7 @@ export class Toolbox {
       [EXTRA.files]: attached,
       ...input
     } = asFilters(operation, given);
+    if (operation.submission) input.submissionId = submissionOf(caller, operation, input);
     try {
       let uploads: Upload[] | undefined;
       if (operation.body === "multipart") {

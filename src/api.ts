@@ -70,7 +70,9 @@ export class NoAnswerError extends Error {
         ? `OllieFMS did not answer ${operation.id}. Try again shortly.`
         : key
           ? `OllieFMS did not answer ${operation.id}, so it may or may not have happened. Repeat the same call with "${EXTRA.key}": "${key}": it is then done once at most.`
-          : `OllieFMS did not answer ${operation.id}, so it may or may not have happened. Read the record before trying again.`,
+          : operation.submission
+            ? `OllieFMS did not answer ${operation.id}, so it may or may not have been saved. Repeat exactly the same call, times included: it is then saved once at most.`
+            : `OllieFMS did not answer ${operation.id}, so it may or may not have happened. Read the record before trying again.`,
       { cause },
     );
   }
@@ -126,7 +128,7 @@ export class Api {
   ): Promise<Answer> {
     const url = this.baseUrl + Api.address(operation, input);
     const key = operation.repeatable ? (options.key ?? randomUUID()) : undefined;
-    const safe = operation.risk === "read" || key !== undefined;
+    const safe = operation.risk === "read" || operation.submission || key !== undefined;
     const signals = [AbortSignal.timeout(options.files ? UPLOAD_TIMEOUT_MS : TIMEOUT_MS)];
     if (options.signal) signals.push(options.signal);
     const signal = AbortSignal.any(signals);
