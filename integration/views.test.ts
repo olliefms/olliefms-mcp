@@ -201,8 +201,11 @@ it("shows a trip with its stops, in each stop's own time", async () => {
   await view.getByText("2 more in OllieFMS").waitFor();
   expect(await view.locator("img").count()).toBe(0);
   await ollie.checkCalls.create(trip.id, { status: "en_route", location: "Near Little Rock" });
+  expect(await view.getByText("has not confirmed").count()).toBe(0);
+  await ollie.trips.update(trip.id, { notes: "Use the north gate" });
   await view.getByRole("button", { name: "Refresh" }).click();
   await view.getByText("Near Little Rock").waitFor();
+  await view.getByText("Dee Driver has not confirmed: trip notes. Waiting since").waitFor();
   await picture("trip");
 });
 

@@ -268,6 +268,27 @@ describe("a day's work", () => {
       contacts: [{ name: "Dock", phone: "901-555-0100" }],
     });
     expect(JSON.stringify(stops)).not.toContain("Pat in accounts");
+    // The office changes the trip, and sees when the driver knows.
+    const noted = await use(owner, "make_change", {
+      operation: "trips.update",
+      input: { id, notes: "Use the north gate" },
+    });
+    expect(noted.failed, noted.text).toBe(false);
+    const confirming = async () =>
+      (await use(owner, "trips_get", { id, fields: ["confirmations"] })).json().confirmations[0];
+    expect(await confirming()).toMatchObject({
+      waiting: { what: "changed", changes: [{ what: "trip_notes" }] },
+    });
+    const news = (await use(driver, "read_data", { operation: "me.tripChanges", input: {} })).json().items;
+    expect(news).toMatchObject([{ tripId: id, changes: [{ now: { text: "Use the north gate" } }] }]);
+    const confirm = { operation: "me.confirmTrip", input: { tripId: id, version: news[0].version } };
+    expect((await use(driver, "make_change", confirm)).failed).toBe(true);
+    const knows = await use(driver, "make_lasting_change", confirm);
+    expect(knows.failed, knows.text).toBe(false);
+    expect(await confirming()).toMatchObject({
+      waiting: null,
+      confirmed: { version: news[0].version, via: "app" },
+    });
     const minuteAgo = new Date(Date.now() - 60_000).toLocaleString("sv-SE", { timeZone: "America/Chicago" });
     const arrived = await use(driver, "trips_updateStop", {
       id,

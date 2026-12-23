@@ -20,3 +20,5 @@ metadata:
    - `on-another-trip` names something still out on another trip.
 
 `trips.undispatch` takes a dispatch back until the first stop is reached.
+
+**After a change to a dispatched trip**, its load or a place it goes to, each driver is asked to confirm it. `confirmations` on the trip says who still has something `waiting`, and what. Someone who doesn't confirm may be driving to the old plan: suggest a call, the sooner the next stop the more so. Record that call with `trips.confirmFor` and the trip's `planVersion` as it was when they were told, only when the person says the driver was told.

@@ -167,7 +167,7 @@ export function registerViews(server: McpServer, box: Toolbox, all: boolean): vo
       {
         title: "Show a trip",
         description:
-          "Shows the person one trip in the conversation: its truck and driver, each stop with its address, appointment, reference, instructions and times, tips about the place, and the latest check calls.",
+          "Shows the person one trip in the conversation: its truck and driver, each stop with its address, appointment, reference, instructions and times, tips about the place, which drivers have yet to confirm a change, and the latest check calls.",
         inputSchema: z.object({ id: z.string().max(100).describe("The trip's id") }),
         annotations: { ...ANNOTATIONS.read, title: "Show a trip" },
         _meta: SHOWN,
@@ -290,6 +290,8 @@ const TRIP = [
   "deadheadMilesSource",
   "notes",
   "origin.facility",
+  "planVersion",
+  "confirmations",
   ...[
     "type",
     "name",
