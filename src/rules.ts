@@ -21,6 +21,11 @@ const LASTING_IDS = new Set([
   "tracking.linkUpdate",
   "tracking.update",
   "tracking.webhookUpdate",
+  // A tablet's way in, and what every tablet, or a truck's, may see and send.
+  "devices.createPairingCode",
+  "devices.enrol",
+  "settings.truckTablets.update",
+  "trucks.updateTabletSettings",
   "webhooks.retryDelivery",
   "webhooks.update",
   "instance.tenants.create",
@@ -49,6 +54,8 @@ export function riskOf(id: string, method: string): Risk {
 // A tenant's own keys and passwords. What an agent reads or writes stays in its conversation, and often on
 // somebody else's computer, so a secret does not belong there.
 const SECRET_IDS = new Set([
+  // The code is as good as the tablet's secret, to whoever types it in first.
+  "devices.createPairingCode",
   "devices.enrol",
   "devices.rotateSecret",
   "idp.clients.create",

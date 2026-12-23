@@ -35,6 +35,9 @@ describe("the catalog", () => {
   it("keeps passwords and secrets out of conversations unless told otherwise", () => {
     expect([...catalog.withheld.keys()].sort()).toMatchSnapshot();
     expect(withCredentials.operations.has("webhooks.create")).toBe(true);
+    expect(catalog.withheld.has("devices.createPairingCode")).toBe(true);
+    // Public: only the tablet itself trades its code for a secret.
+    expect(withCredentials.operations.has("devices.pair")).toBe(false);
     expect(operation("idp.users.create").input.properties).not.toHaveProperty("password");
   });
 });

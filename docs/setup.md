@@ -140,7 +140,7 @@ All are environment variables. An unknown `OLLIE_MCP_` name stops it from starti
 | `OLLIE_MCP_HOST` | `127.0.0.1` | The address to listen on. The container uses `0.0.0.0` |
 | `OLLIE_MCP_PORT` | `3100` | |
 | `OLLIE_MCP_TOOLS` | `common` | `common`: about 25 tools, with the rest found by name. `all`: a tool for each operation, for programs that search tools themselves. That is some 370, too many for most |
-| `OLLIE_MCP_CREDENTIAL_TOOLS` | `off` | `on` also offers the operations that take or give out passwords and secrets: setting a password, registering a client or a tablet, creating a webhook, mail server settings. What passes through an agent stays in its history, often on someone else's computers |
+| `OLLIE_MCP_CREDENTIAL_TOOLS` | `off` | `on` also offers the operations that take or give out passwords and secrets: setting a password, registering a client, registering or pairing a tablet, creating a webhook, mail server settings. What passes through an agent stays in its history, often on someone else's computers |
 | `OLLIE_MCP_WEBHOOKS` | `on` | Lets an agent have events sent to an https address of its own. The address is checked first, and private networks are refused. `off` leaves following by stream and by polling |
 | `OLLIE_MCP_ALLOWED_ORIGINS` | none | Other sites whose pages may call this server from a browser, separated by commas. List them in the server's `CORS_ORIGINS` as well, or they can't sign in |
 | `OLLIE_MCP_UPLOAD_MAX_MB` | `25` | The largest upload by link. Keep it the same as the server's `DOCUMENT_MAX_MB` |
