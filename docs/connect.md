@@ -34,8 +34,9 @@ program comes from, such as claude.ai. Allow it only if you started this yoursel
 - "What can we invoice?"
 - "Show me this week's unpaid invoices as a table." You can sort it, and select rows to talk about.
 - "Show me trip TR-2026-0142."
-- "How far is that truck from its next stop?" By road, when your OllieFMS has a routing service. An agent is
-  given the miles, and the route's lines if it asks for them; it is shown no map.
+- "How far is that truck from its next stop?" By road, unless your OllieFMS has routing turned off. An agent is
+  given the miles, and the route's lines if it asks for them; it is shown no map. It isn't a truck navigator: don't
+  drive by it.
 - For drivers: "Where am I going, and what do I give them at the gate?" "I'm at the shipper." "Here is my fuel receipt."
   "What do other drivers say about this place?" "Tell the next driver the gate is on Elm Street."
 - "I have the signed delivery receipt for that load." It gives you a place to choose the file.
