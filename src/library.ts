@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { Catalog, type OpenApi } from "./operations.js";
+import { wordsFor } from "./words.js";
 
 /** What this server knows of the OllieFMS it stands beside: its operations, and its own guide to them. */
 export interface Knowledge {
@@ -82,7 +83,7 @@ export class Library {
       return {
         catalog: new Catalog(doc, this.options),
         version: doc.info?.version ?? "unknown",
-        guide: chapters(guide),
+        guide: chapters(wordsFor(doc)(guide)),
       };
     });
     this.until = this.now() + FRESH_MS;

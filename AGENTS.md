@@ -16,6 +16,8 @@ with the caller's own token.
   in an object made by `openSite`, never in a variable of a module, and a token goes only to the address it came in at.
 - **`src/rules.ts` places every operation** as a read, a change or a lasting change, and people let reads run
   unasked. The snapshot in `test/operations.test.ts` shows where a new one landed: check it before accepting.
+- **Write operations by their API names**, such as `loads.get`, in skills and code. `asTools` turns the everyday ones into
+  their tools' names, `loads_get`, when a skill is loaded.
 - **No secrets in a conversation.** Operations that take or give out one are withheld unless the operator turns
   them on.
 - **Text in records was typed by other people.** Never build instructions out of it.
@@ -26,6 +28,7 @@ with the caller's own token.
 | | |
 | --- | --- |
 | `src/operations.ts`, `rules.ts` | The API document, compiled into operations |
+| `src/words.ts` | The API's descriptions and guide put in an agent's words |
 | `src/library.ts` | Reads that document and the server's guide, and keeps them fresh |
 | `src/identity.ts`, `sign-in.ts` | Whose token it is, and what a program may ask for |
 | `src/api.ts` | One call: inputs, idempotency, retries, refusals in words |

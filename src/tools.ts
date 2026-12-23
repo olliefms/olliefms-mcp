@@ -35,6 +35,10 @@ export const COMMON = [
   "notifications.list",
 ];
 
+/** The everyday operations' names as the tools they are, in a text that calls them as the API does. */
+export const asTools = (words: string) =>
+  words.replace(/\b[a-z]\w*\.\w+\b/gi, (id) => (COMMON.includes(id) ? toolName(id) : id));
+
 /** What an agent may do with files depends on where this runs: links from a server, paths on a computer. */
 export interface FileAccess {
   /** What the `files` input takes, beside base64. */
@@ -75,6 +79,13 @@ export const ANNOTATIONS = {
   lasting: { readOnlyHint: false, destructiveHint: true, openWorldHint: true },
 } as const satisfies Record<Risk, object>;
 
+/** One of each kind, to show what is meant. */
+export const EXAMPLES: Record<Risk, string> = {
+  read: "invoices.list",
+  change: "expenses.create",
+  lasting: "loads.cancel",
+};
+
 export const RUNNERS: Record<Risk, string> = {
   read: "read_data",
   change: "make_change",
@@ -92,10 +103,7 @@ const filesSchema = (files: FileAccess): Schema => ({
   },
 });
 
-/**
- * The API says of its filters "one, or several separated by commas", so a list may come written that way. And its
- * yes or no filters are words, which an agent may well give as true.
- */
+/** An agent may well write a list with commas, as a web address would have it, and true as a word. */
 function asFilters(operation: Operation, given: Record<string, unknown>): Record<string, unknown> {
   const input = { ...given };
   for (const name of operation.queryParams) {
@@ -106,6 +114,8 @@ function asFilters(operation: Operation, given: Record<string, unknown>): Record
         .split(",")
         .map((part) => part.trim())
         .filter(Boolean);
+    if (type === "boolean" && (value === "true" || value === "false")) input[name] = value === "true";
+    // One that takes "any" beside true and false.
     if (type === "string" && typeof value === "boolean") input[name] = String(value);
   }
   return input;
@@ -199,7 +209,7 @@ const SOMEBODYS_WORD: Record<string, string> = {
 const aboutHistory = ({ id, answerFields, queryParams }: Operation) => {
   if (id !== "events.list" || !answerFields.includes("actorName")) return "";
   const whole = queryParams.includes("related")
-    ? ' With entityKind trip or load and its entityId, related "true" adds what is filed under it now: check calls, expenses, scale tickets, permits and documents for a trip; expenses, invoices and documents for a load. What your person may not see is left out.'
+    ? " With entityKind trip or load and its entityId, related true adds what is filed under it now: check calls, expenses, scale tickets, permits and documents for a trip; expenses, invoices and documents for a load. What your person may not see is left out."
     : "";
   return `The history of changes: who changed what, when, and with which program. Give entityKind and entityId for one record, and order newest for the latest.${whole} A page can be short or empty and still have a nextCursor: go on until it is null before you say that nothing changed.
 
@@ -210,7 +220,8 @@ const historyWords = (operation: Operation) => (aboutHistory(operation) ? " chan
 
 const describe = (operation: Operation) =>
   [
-    operation.summary,
+    // A program may run the two together.
+    operation.summary.replace(/([^.!?])$/, "$1."),
     operation.description,
     aboutLines(operation),
     aboutMiles(operation),
@@ -273,6 +284,13 @@ export class Toolbox {
     this.operations = new Map(
       [...context.knowledge.catalog.operations].filter(([, o]) => admits(context.caller.scopes, o)),
     );
+  }
+
+  /** What runs it: the tool it is, or the one that takes it by name. */
+  toolOf(operation: Operation): string {
+    return this.context.all || COMMON.includes(operation.id)
+      ? toolName(operation.id)
+      : RUNNERS[operation.risk];
   }
 
   /** An operation by name, or why there is none to be had. */
@@ -418,7 +436,7 @@ export class Toolbox {
   explainOperation(operation: Operation): string {
     return JSON.stringify({
       operation: operation.id,
-      use: RUNNERS[operation.risk],
+      use: this.toolOf(operation),
       about: describe(operation),
       input: inputSchema(operation, this.context.files),
       answers: operation.answer === "file" ? "a file" : operation.answerFields,
@@ -438,6 +456,7 @@ export function instructions({ caller, knowledge, all }: ToolContext, skills: bo
     all
       ? "Each operation is a tool. read_guide explains an area's rules."
       : "Common operations are tools of their own. For anything else (billing, pay, maintenance, compliance, fuel tax, accounting, settings), find_operations, then describe_operation, then read_data, make_change or make_lasting_change. read_guide explains an area's rules.",
+    "An operation that is a tool has _ for the dot in its name: loads.get is loads_get. Call the tool when there is one.",
     "Before something that reaches people outside, moves money or can't be undone, say what will happen and wait for a yes.",
     "Times are UTC unless a field says otherwise; show them in the place's own time zone. Look records up rather than guess an id.",
     "When the person would rather look than read, use the show_ tools you have.",
@@ -500,7 +519,7 @@ export function registerTools(server: McpServer, context: ToolContext): Toolbox 
     async ({ query, area }) => {
       const found = box.search(query, area);
       if (!found.length) return text("Nothing matches. Try other words, or an area alone.") as CallToolResult;
-      const lines = found.slice(0, 40).map((o) => `${o.id} (${RUNNERS[o.risk]}): ${o.summary}`);
+      const lines = found.slice(0, 40).map((o) => `${o.id} (${box.toolOf(o)}): ${o.summary}`);
       if (found.length > 40) lines.push(`and ${found.length - 40} more: use more words`);
       return text(lines.join("\n")) as CallToolResult;
     },
@@ -529,7 +548,7 @@ export function registerTools(server: McpServer, context: ToolContext): Toolbox 
         title,
         description,
         inputSchema: z.object({
-          operation: z.string().max(100).describe("Such as invoices.list, from find_operations"),
+          operation: z.string().max(100).describe(`Such as ${EXAMPLES[risk]}, from find_operations`),
           input: z.record(z.string(), z.unknown()).optional().describe("As describe_operation shows"),
         }),
         annotations: { ...ANNOTATIONS[risk], title },

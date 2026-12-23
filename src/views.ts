@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
-import type { CallToolResult, McpServer } from "@modelcontextprotocol/server";
+import { type CallToolResult, fromJsonSchema, type McpServer } from "@modelcontextprotocol/server";
 import * as z from "zod/v4";
 import type { Operation } from "./operations.js";
 import { failure, jsonResult, pick, type ToolResult, text } from "./results.js";
@@ -351,6 +351,26 @@ const tipsOf = (places: Tips[]): Tips[] =>
     });
 const CALL = ["recordedAt", "status", "delayReason", "location", "notes", "eta"];
 
+/** What documents.create takes, but for the file and who may read it. Checked in words of our own, below. */
+function documentInput({ input }: Operation) {
+  const { audience: _, ...properties } = input.properties ?? {};
+  const own = fromJsonSchema<{ input: Record<string, unknown> }>({
+    type: "object",
+    properties: { input: { ...input, properties, description: "What the document is and belongs to" } },
+    required: ["input"],
+  } as never);
+  return {
+    "~standard": {
+      ...own["~standard"],
+      validate: (value: unknown) => {
+        const { input } = (value ?? {}) as { input?: unknown };
+        const given = input && typeof input === "object" ? (input as Record<string, unknown>) : {};
+        return { value: { input: given } };
+      },
+    },
+  } as typeof own;
+}
+
 function registerDocument(server: McpServer, box: Toolbox, add: Operation, all: boolean): void {
   server.registerTool(
     "add_document",
@@ -358,9 +378,7 @@ function registerDocument(server: McpServer, box: Toolbox, add: Operation, all: 
       title: "Ask for a document",
       description:
         "Shows the person a place in the conversation to choose a PDF or photos, and files them as the document described here once they press Upload. Use it when they have the file and you don't, such as a rate confirmation or a signed delivery receipt.",
-      inputSchema: z.object({
-        input: z.record(z.string(), z.unknown()).describe("As for documents.create, without files"),
-      }),
+      inputSchema: documentInput(add),
       annotations: { ...ANNOTATIONS.change, title: "Ask for a document" },
       _meta: SHOWN,
     },

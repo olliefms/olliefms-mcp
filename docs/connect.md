@@ -29,8 +29,8 @@ program comes from, such as claude.ai. Allow it only if you started this yoursel
 
 ### Grok Bot
 
-> **Only the sign-in is tested**, on 23 December 2026. We don't know yet that a Grok Bot can read and change
-> records. These steps come from Grok's own pages on
+> **Signing in and reading are tested**, on 23 December 2026. No Grok Bot has changed a
+> record yet. These steps come from Grok's own pages on
 > [connectors](https://docs.grok.com/grok-bot/computer-and-apps) and [MCP](https://docs.grok.com/grok-bot/mcp), read
 > on 23 December 2026.
 
@@ -50,6 +50,9 @@ You need the address and a client id from your administrator.
 **Ask first**, such as "Ask first before using make_lasting_change in OllieFMS, or anything there that deletes,
 cancels, sends or pays". Grok's own judgement applies the rule, so don't rely on it alone. A bot also works while you
 aren't looking: an account that can do only what the bot needs is safer than an administrator's.
+
+Grok sees the tools only. It has the skills too, through the tool `get_skill`: ask it to "get the daily-review skill".
+It says it can show the pages such as a trip or a table; we haven't seen one shown.
 
 Grok doesn't take MCP events yet, so ask it to look, rather than to tell you when something happens.
 

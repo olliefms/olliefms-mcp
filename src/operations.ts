@@ -1,4 +1,5 @@
 import { forbiddenHere, riskOf } from "./rules.js";
+import { filterSchema, orNothing, reworded, wordsFor } from "./words.js";
 
 /** A JSON Schema, as the server's OpenAPI document writes it. */
 export type Schema = {
@@ -90,7 +91,9 @@ function inline(schema: Schema, all: Record<string, Schema>, within: string[] = 
     if (value && typeof value === "object") return inline(value as Schema, all, within);
     return value;
   };
-  return joined(Object.fromEntries(Object.entries(schema).map(([key, value]) => [key, copy(value)])));
+  return orNothing(
+    joined(Object.fromEntries(Object.entries(schema).map(([key, value]) => [key, copy(value)]))),
+  );
 }
 
 const isObject = (schema: Schema | undefined): schema is Schema & { properties: Record<string, Schema> } =>
@@ -161,7 +164,8 @@ function compile(
   const named = (where: string) => (raw.parameters ?? []).filter((p) => p.in === where);
   for (const p of [...named("path"), ...named("query")]) {
     const schema = inline(p.schema ?? {}, all);
-    properties[p.name] = p.description ? { ...schema, description: p.description } : schema;
+    const said = p.description ? { ...schema, description: p.description } : schema;
+    properties[p.name] = p.in === "query" ? filterSchema(said) : said;
     if (p.required || p.in === "path") required.push(p.name);
   }
 
@@ -244,7 +248,8 @@ export class Catalog {
   /** Left out on purpose, with what to say instead. */
   readonly withheld: ReadonlyMap<string, string>;
 
-  constructor(doc: OpenApi, options: { credentials: boolean }) {
+  constructor(raw: OpenApi, options: { credentials: boolean }) {
+    const doc = reworded(raw, wordsFor(raw));
     const operations = new Map<string, Operation>();
     const withheld = new Map<string, string>();
     for (const [path, item] of Object.entries(doc.paths)) {
