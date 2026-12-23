@@ -211,6 +211,12 @@ const SOMEBODYS_WORD: Record<string, string> = {
     "This certifies on the drivers' inspection reports that the defect needs no repair, in your person's name. Only when they decided that, with their own reason as the note.",
 };
 
+/** The API says it only where a deletion is planned. */
+const aboutDeletion = ({ id }: Operation) =>
+  /^instance\.tenants\.(reopen|close)$/.test(id)
+    ? "This may also call off a planned deletion of the company's records, which the company itself may have asked for. Look at closing.deletion on the tenant first, and if there is one, ask before you go on."
+    : "";
+
 /** The API gives the history no words of its own. */
 const aboutHistory = ({ id, answerFields, queryParams }: Operation) => {
   if (id !== "events.list" || !answerFields.includes("actorName")) return "";
@@ -234,6 +240,7 @@ const describe = (operation: Operation) =>
     aboutHours(operation),
     aboutTablets(operation),
     aboutPlaces(operation),
+    aboutDeletion(operation),
     aboutHistory(operation),
     SOMEBODYS_WORD[operation.id],
   ]

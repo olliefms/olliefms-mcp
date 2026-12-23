@@ -20,10 +20,10 @@ export interface Caller {
 /** The token is no good: expired, revoked, for something else, or a truck device's. */
 export class UnauthenticatedError extends Error {}
 
-/** OllieFMS takes no requests for this company for now. Its people's sign-ins may be as good as ever. */
-export class SuspendedError extends Error {
-  constructor() {
-    super("OllieFMS is suspended at this address");
+/** OllieFMS serves nobody at this address: the company is suspended for now, or gone. It says nothing of the token. */
+export class NotServedError extends Error {
+  constructor(readonly status: 403 | 404) {
+    super(status === 403 ? "OllieFMS is suspended at this address" : "There is no OllieFMS at this address");
   }
 }
 export const saysSuspended = (status: number, body: string) =>
@@ -94,8 +94,12 @@ export class Identities {
       redirect: "error",
     });
     if (response.status === 401 || response.status === 403) {
-      if (saysSuspended(response.status, await response.text())) throw new SuspendedError();
+      if (saysSuspended(response.status, await response.text())) throw new NotServedError(403);
       throw new UnauthenticatedError("OllieFMS does not accept this access token");
+    }
+    if (response.status === 404) {
+      await response.body?.cancel();
+      throw new NotServedError(404);
     }
     if (!response.ok) throw new Error(`OllieFMS answered ${response.status} when asked who is calling`);
     const me = (await response.json()) as Me;

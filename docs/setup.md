@@ -275,8 +275,9 @@ All are environment variables. An unknown `OLLIE_MCP_` name stops it from starti
 - **Several tenants.** One copy can serve them all: see [Many companies](#many-companies).
 - **A closed company.** When the hosting operator closes a company's account, its people can still connect an agent. The
   agent is told that the account is closed and that it shouldn't keep trying, and nearly everything it asks for is refused.
-  Where a deletion is planned, it warns those who may know of the date. Planning one or calling it off is kept from agents,
-  the operator's own included. Event subscriptions that stay connected carry on once the account is open again.
+  Where a deletion is planned, it warns those who may know of the date. The two operations that plan one or call
+  it off are kept from agents, the operator's own included. Opening the company again, or closing it on other terms, also
+  calls it off, and an operator's agent can still do that. Event subscriptions that stay connected carry on once the account is open again.
 - **Downloading all records.** No tool here gives the export of a whole company, whatever `OLLIE_MCP_CREDENTIAL_TOOLS`
   says, and this server doesn't have programs ask for the right to it (`company:export`). A program can still ask by
   itself: `IDP_CIMD_SCOPES` or `--scope` without it rules that out. An owner gets the export as the server's
