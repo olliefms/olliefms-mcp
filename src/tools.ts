@@ -162,9 +162,20 @@ const aboutMiles = ({ input, answerFields, risk }: Operation) => {
 };
 
 /** An empty value sent along unasked would wipe what the driver entered before. */
-const aboutHours = ({ input, risk }: Operation) =>
-  risk !== "read" && (input.properties?.recapMinutes || input.properties?.hours?.properties?.recapMinutes)
-    ? "Leave recapMinutes and split out unless the driver tells you of them: left out, those entered before are kept while they still hold. [] and null say that there are none."
+const aboutHours = ({ input, risk }: Operation) => {
+  const recap = input.properties?.recapMinutes ?? input.properties?.hours?.properties?.recapMinutes;
+  if (risk === "read" || !recap) return "";
+  // Servers before 3f5257d keep nothing.
+  const kept = /entry before are kept/.test(recap.description ?? "")
+    ? ": left out, those entered before are kept while they still hold"
+    : "";
+  return `Leave recapMinutes and split out unless the driver tells you of them${kept}. [] and null say that there are none.`;
+};
+
+/** The API calls a truck's tablet a device, and people don't. */
+const aboutTablets = ({ id, answerFields }: Operation) =>
+  /^devices\.(list|get)$/.test(id) && answerFields.includes("health")
+    ? "A device is a truck's tablet. health is its last report: battery, on power, app version, and what it has not sent yet. lastSeenAt is when it last called. Both are null when there is none yet. A device that is disabled or revoked is not in use: leave it out when asked which tablets have gone quiet."
     : "";
 
 const describe = (operation: Operation) =>
@@ -174,6 +185,7 @@ const describe = (operation: Operation) =>
     aboutLines(operation),
     aboutMiles(operation),
     aboutHours(operation),
+    aboutTablets(operation),
   ]
     .filter((part, i, all) => part && all.indexOf(part) === i)
     .join("\n\n");
@@ -337,7 +349,7 @@ export class Toolbox {
       .map((o) => {
         const id = o.id.toLowerCase();
         const summary = o.summary.toLowerCase();
-        const rest = `${o.section} ${o.description}`.toLowerCase();
+        const rest = `${o.section} ${o.description} ${aboutTablets(o)}`.toLowerCase();
         let score = words.length ? 0 : 1;
         for (const word of words)
           score += id.includes(word) ? 5 : summary.includes(word) ? 3 : rest.includes(word) ? 1 : 0;
