@@ -312,6 +312,10 @@ function stopItem(stop: Stop, places: Tips[]): HTMLElement {
   );
 }
 
+/** Miles nobody entered are marked: they still follow the stops. */
+const miles = (value: unknown, source: unknown) =>
+  typeof value === "number" && source === "calculated" ? `${show(value, "", place)} (calculated)` : value;
+
 function trip(view: View & { view: "trip" }): Child[] {
   const { trip: t, calls, tips } = view;
   const status = el("p", { role: "status" });
@@ -327,8 +331,8 @@ function trip(view: View & { view: "trip" }): Child[] {
       ["Truck", t.truck],
       ["Driver", t.drivers],
       ["Trailer", t.trailers],
-      ["Loaded miles", t.loadedMiles],
-      ["Empty miles", t.deadheadMiles],
+      ["Loaded miles", miles(t.loadedMiles, t.loadedMilesSource)],
+      ["Empty miles", miles(t.deadheadMiles, t.deadheadMilesSource)],
       ["Starts from", from && [from.name, from.city, from.state].filter(Boolean).join(", ")],
     ] as const
   )

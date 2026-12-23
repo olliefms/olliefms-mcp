@@ -19,6 +19,22 @@ describe("the catalog", () => {
     });
   });
 
+  it("joins a record built on another, so that the fields of both may be sent", async () => {
+    const { input, bodyFields } = operation("trips.update");
+    expect(bodyFields).toEqual(expect.arrayContaining(["truckId", "stops", "loadedMiles", "tripNumber"]));
+    expect(input.properties).not.toHaveProperty("body");
+    expect(input.required).toEqual(["id"]);
+    const takesBody = [...withCredentials.operations.values()].filter((o) => o.input.properties?.body);
+    // Each of these takes one of several shapes.
+    expect(takesBody.map((o) => o.id).sort()).toMatchInlineSnapshot(`
+      [
+        "devices.createPairingCode",
+        "idp.clients.create",
+        "modules.settings.put",
+      ]
+    `);
+  });
+
   it("writes every reference out", () => {
     expect(JSON.stringify(all.map((o) => o.input))).not.toContain("$ref");
   });

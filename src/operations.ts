@@ -88,11 +88,32 @@ function inline(schema: Schema, all: Record<string, Schema>, within: string[] = 
     if (value && typeof value === "object") return inline(value as Schema, all, within);
     return value;
   };
-  return Object.fromEntries(Object.entries(schema).map(([key, value]) => [key, copy(value)]));
+  return joined(Object.fromEntries(Object.entries(schema).map(([key, value]) => [key, copy(value)])));
 }
 
 const isObject = (schema: Schema | undefined): schema is Schema & { properties: Record<string, Schema> } =>
   schema?.properties !== undefined && (schema.type === "object" || schema.type === undefined);
+
+/**
+ * One schema out of the parts of an allOf. The API builds a record on another this way, and closes the added part
+ * to other fields: taken at its word, that would refuse every field of the first.
+ */
+function joined(schema: Schema): Schema {
+  const { allOf, ...beside } = schema as Schema & { allOf?: Schema[] };
+  if (!allOf) return schema;
+  const said = (part: Schema) => Object.keys(part).every((key) => key === "description");
+  const parts = allOf.filter((part) => !said(part));
+  const notes = Object.assign({}, ...allOf.filter(said), beside) as Schema;
+  if (parts.length === 1) return { ...parts[0], ...notes };
+  if (!parts.every(isObject)) return schema;
+  const required = [...new Set(parts.flatMap((part) => part.required ?? []))];
+  return {
+    ...(Object.assign({}, ...parts) as Schema),
+    ...notes,
+    properties: Object.assign({}, ...parts.map((part) => part.properties)),
+    ...(required.length && { required }),
+  };
+}
 
 /** The GeoJSON lines in a record, by the names that lead to them. */
 function linesIn(schema: Schema, path: string[] = []): string[] {

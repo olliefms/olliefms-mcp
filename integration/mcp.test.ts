@@ -229,6 +229,22 @@ describe("a day's work", () => {
     expect(route.legs.at(-1).miles).toBeGreaterThan(125);
     expect(route.legs.at(-1).miles).toBeLessThan(160);
     expect(route.legs.at(-1)).not.toHaveProperty("ahead");
+    // That map's miles are shown and not filled in, for a person to accept.
+    const miles = async () =>
+      (
+        await use(owner, "trips_get", {
+          id: trip.json().id,
+          fields: ["loadedMiles", "loadedMilesSource", "suggestedMiles"],
+        })
+      ).json();
+    expect(await miles()).toMatchObject({ loadedMiles: null, loadedMilesSource: null });
+    const { loaded } = (await miles()).suggestedMiles;
+    const accepted = await use(owner, "make_change", {
+      operation: "trips.update",
+      input: { id: trip.json().id, loadedMiles: loaded, tripNumber: `TR-${run}` },
+    });
+    expect(accepted.failed, accepted.text).toBe(false);
+    expect(await miles()).toMatchObject({ loadedMiles: loaded, loadedMilesSource: "entered" });
     const drawn = await routeOf("loads.route", { id: loadId, fields: ["legs.ahead"] });
     expect(drawn.legs[0].ahead).toMatchObject({ type: "LineString" });
     expect(drawn.legs[0].ahead.coordinates.length).toBeGreaterThan(10);
