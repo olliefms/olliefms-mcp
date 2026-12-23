@@ -145,6 +145,7 @@ export interface EventsOptions {
   webhooks: { testOrigins: string[] } | null;
   /** Over stdio every request is the same caller's. */
   callerOf: (ctx: ServerContext) => Caller | null;
+  log?: (line: string) => void;
 }
 
 /** The events a caller may follow, by what they may read. */
@@ -163,15 +164,12 @@ export class Events {
     return admits(caller.scopes, { scopes: ["notifications:read"] }) ? this.notifications : null;
   }
 
-  async close(): Promise<void> {
-    await Promise.all([this.both, this.notifications].map((e) => (e as { close?: () => unknown }).close?.()));
-  }
-
   private build(records: boolean): EventsExtension {
-    const { webhooks, subscribers, callerOf } = this.options;
+    const { webhooks, subscribers, callerOf, log } = this.options;
     const extension = new EventsExtension({
       checkIntervalMs: CHECK_MS,
       defaultNextPollMs: POLL_MS,
+      ...(log ? { onerror: (error: Error) => log(`events: ${error.message}`) } : {}),
       getPrincipal: (ctx) => {
         const caller = callerOf(ctx);
         return caller ? keyOf(caller) : null;

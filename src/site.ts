@@ -14,7 +14,7 @@ import { Api } from "./api.js";
 import type { Config } from "./config.js";
 import { Events, Subscribers } from "./events.js";
 import { FileLinks, serveLink } from "./files.js";
-import { type Caller, Identities, UnauthenticatedError } from "./identity.js";
+import { type Caller, Identities, SuspendedError, UnauthenticatedError } from "./identity.js";
 import { type Editions, Library } from "./library.js";
 import { failure, text } from "./results.js";
 import { buildServer, INFO } from "./server.js";
@@ -98,6 +98,7 @@ export function openSite(
     subscribers,
     webhooks: config.webhooks ? { testOrigins: config.webhookTestOrigins } : null,
     callerOf: (ctx) => callerIn(ctx.http?.authInfo) ?? null,
+    log,
   });
   const origins = new Set([config.url, ...config.allowedOrigins]);
 
@@ -130,29 +131,35 @@ export function openSite(
     { maxRequestBodySize: MAX_REQUEST_BYTES, onerror: (error) => log(`mcp: ${error.message}`) },
   );
 
-  const authenticate = requireBearerAuth({
-    resourceMetadataUrl: `${config.url}${RESOURCE_METADATA}`,
-    verifier: {
-      async verifyAccessToken(token) {
-        try {
-          const caller = await identities.of(token);
-          subscribers.saw(caller);
-          return {
-            token,
-            clientId: caller.client,
-            scopes: [...caller.scopes],
-            expiresAt: Math.floor(caller.expiresAt / 1000),
-            extra: { caller },
-          };
-        } catch (error) {
-          if (error instanceof UnauthenticatedError)
-            throw new OAuthError(OAuthErrorCode.InvalidToken, error.message);
-          log(`sign-in: ${(error as Error).message}`);
-          throw error;
-        }
+  const authenticate = async (request: Request): Promise<AuthInfo | Response> => {
+    let suspended: SuspendedError | undefined;
+    const auth = await requireBearerAuth({
+      resourceMetadataUrl: `${config.url}${RESOURCE_METADATA}`,
+      verifier: {
+        async verifyAccessToken(token) {
+          try {
+            const caller = await identities.of(token);
+            subscribers.saw(caller);
+            return {
+              token,
+              clientId: caller.client,
+              scopes: [...caller.scopes],
+              expiresAt: Math.floor(caller.expiresAt / 1000),
+              extra: { caller },
+            };
+          } catch (error) {
+            if (error instanceof SuspendedError) suspended = error;
+            if (error instanceof UnauthenticatedError)
+              throw new OAuthError(OAuthErrorCode.InvalidToken, error.message);
+            if (!suspended) log(`sign-in: ${(error as Error).message}`);
+            throw error;
+          }
+        },
       },
-    },
-  });
+    })(request);
+    // Not a refusal of the token, which would have the program throw a good sign-in away.
+    return suspended ? new Response(suspended.message, { status: 403 }) : auth;
+  };
 
   const signIn = new SignIn(config, log);
   /** Asks for everything the person may do: some programs otherwise ask for nothing. The server narrows it. */
@@ -257,8 +264,6 @@ export function openSite(
 
   return {
     handle,
-    async close() {
-      await Promise.all([mcp.close(), events.close()]);
-    },
+    close: () => mcp.close(),
   };
 }

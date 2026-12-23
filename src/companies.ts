@@ -1,5 +1,6 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { type Address, addressAt, type Config } from "./config.js";
+import { SuspendedError, saysSuspended } from "./identity.js";
 import { Editions } from "./library.js";
 import { RESOURCE_METADATA } from "./sign-in.js";
 import { openSite, type Site } from "./site.js";
@@ -12,8 +13,8 @@ const REFUSED_MS = 15_000;
 const TROUBLE_MS = 3_000;
 const REFUSED_MAX = 10_000;
 // Anybody can ask for any name, and each new one is a question to OllieFMS.
-const OPENING_MAX = 50;
-const ASK_MS = 8_000;
+const OPENING_MAX = 200;
+const ASK_MS = 3_000;
 // Half of what there is room for.
 const UPLOADS_EACH = 4;
 
@@ -36,11 +37,13 @@ type Open = { site: Site; active: number; used: number };
 export class Companies implements Site {
   private readonly open = new Map<string, Open>();
   private readonly opening = new Map<string, Promise<Open>>();
+  /** Addresses that were a company's before. A crowd asking for made-up ones must not keep these waiting. */
+  private readonly known = new Set<string>();
   private readonly refused = new Map<string, { until: number; error: NotHere }>();
   private readonly editions = new Editions();
   private readonly sweeper = setInterval(() => this.sweep(), SWEEP_MS).unref();
   private closed = false;
-  private warned = Number.NEGATIVE_INFINITY;
+  private readonly warned = new Map<string, number>();
 
   constructor(
     private readonly config: Config,
@@ -76,7 +79,9 @@ export class Companies implements Site {
     res.once("close", done);
     // Its caller may have gone while the company was looked for.
     if (res.destroyed) return done();
-    await company.site.handle(req, res);
+    await company.site.handle(req, res).catch((error) => {
+      throw new Error(`${address?.url}: ${error}`);
+    });
   }
 
   /** Forgets companies nobody has asked for in an hour. What a link or a subscription needs has ended by then. */
@@ -98,11 +103,14 @@ export class Companies implements Site {
 
   private find(address: Address): Promise<Open> {
     const { url } = address;
-    const known = this.refused.get(url);
-    if (known && known.until > this.now()) throw known.error;
+    const no = this.refused.get(url);
+    if (no && no.until > this.now()) throw no.error;
     const already = this.opening.get(url);
     if (already) return already;
-    if (this.opening.size >= OPENING_MAX) throw new NotHere(503, "Too busy: try again in a moment");
+    if (this.opening.size >= OPENING_MAX && !this.known.has(url)) {
+      this.warn("busy", `Too many new addresses are asked for at once: ${OPENING_MAX} are being looked up`);
+      throw new NotHere(503, "Too busy: try again in a moment");
+    }
     const opening = this.check(address)
       .then(
         () => {
@@ -113,6 +121,7 @@ export class Companies implements Site {
           });
           const company = { site, active: 0, used: this.now() };
           this.open.set(url, company);
+          this.known.add(url);
           return company;
         },
         (error) => {
@@ -138,16 +147,17 @@ export class Companies implements Site {
       response = await fetch(internalUrl + RESOURCE_METADATA, {
         signal: AbortSignal.timeout(ASK_MS),
         redirect: "manual",
+        // Made-up names would otherwise each leave a connection behind.
+        headers: { connection: "close" },
       });
       said = await response.text();
     } catch (error) {
-      this.warn(`${url}: OllieFMS can't be reached: ${(error as Error).message}`);
+      this.warn("away", `${url}: OllieFMS can't be reached: ${(error as Error).message}`);
       throw new NotHere(503, "OllieFMS can't be reached: try again in a moment");
     }
-    if (response.status === 403 && said.includes("tenant-suspended"))
-      throw new NotHere(403, "OllieFMS is suspended at this address");
+    if (saysSuspended(response.status, said)) throw new NotHere(403, new SuspendedError().message);
     if (response.status === 429 || response.status >= 500) {
-      this.warn(`${url}: OllieFMS answered ${response.status}`);
+      this.warn("trouble", `${url}: OllieFMS answered ${response.status}`);
       throw new NotHere(503, "OllieFMS can't answer: try again in a moment");
     }
     if (response.status !== 200) throw nobody;
@@ -157,15 +167,16 @@ export class Companies implements Site {
     } catch {}
     if (resource === `${url}/mcp`) return;
     this.warn(
+      "other",
       `${url}: what answers there calls itself ${JSON.stringify(resource)?.slice(0, 200)}, so nothing is sent to it. OLLIE_URL has to be the addresses OllieFMS knows its companies by`,
     );
     throw nobody;
   }
 
-  /** At most once a minute: anybody can cause these. */
-  private warn(line: string): void {
-    if (this.warned + 60_000 > this.now()) return;
-    this.warned = this.now();
+  /** Each kind at most once a minute: anybody can cause these. */
+  private warn(kind: string, line: string): void {
+    if ((this.warned.get(kind) ?? Number.NEGATIVE_INFINITY) + 60_000 > this.now()) return;
+    this.warned.set(kind, this.now());
     this.log(line);
   }
 }

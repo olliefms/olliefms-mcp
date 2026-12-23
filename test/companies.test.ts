@@ -15,11 +15,12 @@ const shelf = await SkillShelf.load();
 /** OllieFMS as two companies, north and south, whose people have the same id. A token names its company. */
 function ollie() {
   const asked: { url: URL; token: string | null }[] = [];
-  const state = { down: false, suspended: false };
+  const state = { down: false, suspended: false, hold: null as Promise<void> | null };
   vi.stubGlobal("fetch", async (input: string | URL, init: RequestInit = {}) => {
     const url = new URL(input);
     const token = new Headers(init.headers).get("authorization");
     asked.push({ url, token });
+    if (state.hold) await state.hold;
     if (state.down) throw new TypeError("refused");
     if (state.suspended) return Response.json({ type: "/problems/tenant-suspended" }, { status: 403 });
     const tenant = url.hostname.split(".")[0] ?? "";
@@ -211,7 +212,10 @@ it("keeps one company's links and pages from another's address", async () => {
     arguments: { id: "00000000-0000-4000-8000-000000000001", page: 1 },
   });
   const link = /https:\/\/north\.fleets\.example(\/mcp\/files\/[\w-]+)/.exec(got.text)?.[1] ?? got.text;
-  expect((await ask("south.fleets.example", link)).status).toBe(404);
+  // Of its own: not the 404 of an address that is nobody's.
+  const elsewhere = await ask("south.fleets.example", link);
+  expect(elsewhere.status).toBe(404);
+  expect(elsewhere.text).not.toContain("There is no OllieFMS");
   expect(await ask("north.fleets.example", link)).toMatchObject({ status: 200, text: "a page of north's" });
   const page = { origin: "https://north.fleets.example", authorization: "Bearer south" };
   expect((await ask("south.fleets.example", "/mcp", page)).status).toBe(403);
@@ -237,6 +241,58 @@ it("tells a pause and trouble from an address that is nobody's", async () => {
   state.down = false;
   state.suspended = true;
   expect((await ask("south.fleets.example")).status).toBe(403);
+});
+
+it("gets over trouble, and a company paused while in use is told so, not that its sign-ins are bad", async () => {
+  const { state } = ollie();
+  const { ask, call, lines } = await start();
+  state.down = true;
+  expect((await ask("north.fleets.example")).status).toBe(503);
+  state.down = false;
+  await vi.waitFor(async () => expect((await ask("north.fleets.example")).status).toBe(401), 5_000);
+  state.suspended = true;
+  const paused = await call("north.fleets.example", "north", "tools/list");
+  expect([paused.status, paused.text]).toEqual([403, "OllieFMS is suspended at this address"]);
+  expect(paused.headers["www-authenticate"]).toBeUndefined();
+  state.suspended = false;
+  expect((await call("north.fleets.example", "north", "tools/list")).status).toBe(200);
+  expect(lines).toHaveLength(1);
+}, 10_000);
+
+it("lets companies it knows in while a crowd asks for made-up ones", async () => {
+  const { state } = ollie();
+  let now = 0;
+  const lines: string[] = [];
+  const companies = new Companies(
+    many,
+    shelf,
+    (l) => lines.push(l),
+    () => now,
+  );
+  stops.push(() => companies.close());
+  const visit = async (host: string) => {
+    let status = 0;
+    const res = {
+      destroyed: true,
+      once: () => res,
+      writeHead: (s: number) => {
+        status = s;
+      },
+      end: () => {},
+    };
+    await companies.handle({ headers: { host } } as never, res as never);
+    // Nothing is said to a caller who has gone, once the company is found.
+    return status;
+  };
+  expect(await visit("north.fleets.example")).toBe(0);
+  now = 60 * 60_000;
+  companies.sweep();
+  state.hold = new Promise(() => {});
+  for (let i = 0; i < 200; i++) void visit(`made-up-${i}.fleets.example`);
+  state.hold = null;
+  expect(await visit("south.fleets.example")).toBe(503);
+  expect(await visit("north.fleets.example")).toBe(0);
+  expect(lines).toEqual([expect.stringContaining("Too many new addresses")]);
 });
 
 it("asks once for a crowd, and forgets a company nobody asks for", async () => {

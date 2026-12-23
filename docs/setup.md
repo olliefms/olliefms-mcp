@@ -132,8 +132,9 @@ does not start with them.
 
 ### Grok Bot
 
-> **Not tested yet.** No Grok Bot has connected to OllieFMS so far. This comes from Grok's and Cursor's own pages,
-> read on 23 December 2026: Grok Bot signs in through Cursor's addresses.
+> **Only the sign-in is tested.** On 23 December 2026 a Grok Bot signed in as a driver. We don't know yet
+> that it can read and change records. The rest comes from Grok's and Cursor's own pages, read the same day: Grok Bot
+> signs in through Cursor's addresses.
 
 **Register it.** `IDP_CIMD` and `IDP_DCR` can stay off:
 
@@ -203,7 +204,7 @@ pass a token on, and only to that address.
 | --- | --- |
 | 404 "There is no OllieFMS at this address" | The host doesn't fit, or OllieFMS doesn't know the address. If the log says that what answers there calls itself something else, `OLLIE_URL` differs from the addresses OllieFMS uses |
 | 403 "OllieFMS is suspended at this address" | The company is suspended |
-| 503 | OllieFMS can't be reached from here at that address. The log says why, at most once a minute |
+| 503 | OllieFMS can't be reached from here at that address, or too many addresses not seen before are asked for at once. The log says which, each at most once a minute |
 
 An answer like these is remembered for a few seconds, up to 15, so a company made just now may take that long.
 
@@ -214,13 +215,20 @@ address can't work: OllieFMS tells companies apart by the address it is called a
 
 **What is kept apart.** Sign-ins, links to files, subscriptions and everything else held in memory are kept for each
 company by itself, and forgotten after an hour without requests. Only the list of OllieFMS's operations and its guide,
-which are public and name no company, are shared when they are the same. A company can run four uploads at once, half of
-what this server takes in all. Lines in the log start with the company's address.
+which are public and name no company, are shared when they are the same. Of the eight uploads by link that
+run at once, one company gets at most four. Files sent inside a conversation, up to 20 MB a request, aren't counted.
+Lines in the log name the company's address.
 
 **Running it.**
 
 - Run exactly one copy, for the reason [below](#what-to-know). On Cloud Run and the like, set both the least and the
   most instances to one, and keep the processor on between requests, or events sent to webhooks stop.
+- Let that copy take many requests at once, such as 500. Each program that follows events holds one open for minutes, and
+  Cloud Run's usual 80 would soon be taken. Give it memory to match, and watch how much it uses.
+- Limit requests by client address on `/mcp` at the load balancer. Anybody can ask for made-up names under your domain,
+  and each costs a question to OllieFMS. A crowd of them can keep out companies nobody has asked for since a restart.
+- An address of the operator's own, such as `admin.example.com`, fits `OLLIE_URL` like any other. Leave it out of the load
+  balancer's rule if agents shouldn't reach the operator's functions.
 - `/mcp/health` answers at any host name, so a health check can call it by IP address. It doesn't ask OllieFMS.
 - Allow long requests, five minutes or more: following events is one.
 - `login`, `logout` and `stdio` [on one computer](#on-one-computer) need one company's address in `OLLIE_URL`.

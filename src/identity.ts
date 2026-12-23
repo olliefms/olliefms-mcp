@@ -18,6 +18,15 @@ export interface Caller {
 /** The token is no good: expired, revoked, for something else, or a truck device's. */
 export class UnauthenticatedError extends Error {}
 
+/** OllieFMS takes no requests for this company for now. Its people's sign-ins may be as good as ever. */
+export class SuspendedError extends Error {
+  constructor() {
+    super("OllieFMS is suspended at this address");
+  }
+}
+export const saysSuspended = (status: number, body: string) =>
+  status === 403 && body.includes("tenant-suspended");
+
 type Me = {
   id: string;
   displayName: string;
@@ -81,7 +90,7 @@ export class Identities {
       redirect: "error",
     });
     if (response.status === 401 || response.status === 403) {
-      await response.body?.cancel();
+      if (saysSuspended(response.status, await response.text())) throw new SuspendedError();
       throw new UnauthenticatedError("OllieFMS does not accept this access token");
     }
     if (!response.ok) throw new Error(`OllieFMS answered ${response.status} when asked who is calling`);
