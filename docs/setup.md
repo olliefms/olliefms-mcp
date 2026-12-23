@@ -116,7 +116,8 @@ olliefms idp client add --name "Claude Code" --public --redirect-uri http://loca
 olliefms idp client add --name "ChatGPT" --public --redirect-uri https://chatgpt.com/connector_platform_oauth_redirect
 ```
 
-Each prints a client id. Give it to the people who connect that program: it is not a secret. The first time, the
+Each prints a client id. Give it to the people who connect that program: it is not a secret. For Grok Bot, see
+[below](#grok-bot). The first time, the
 person signs in and is asked whether the program may act for them. To limit what a program may ever do, whoever
 uses it, add `--scope`, such as `--scope loads:read --scope trips:read`. To stop one for everybody, use
 `olliefms idp client disable <client>`.
@@ -128,6 +129,52 @@ that did so can never manage users, devices or webhooks. The server's README exp
 
 With an external identity provider, register the clients there. Leave `IDP_CIMD` and `IDP_DCR` unset: OllieFMS
 does not start with them.
+
+### Grok Bot
+
+> **Not tested yet.** No Grok Bot has connected to OllieFMS so far. This comes from Grok's and Cursor's own pages,
+> read on 23 December 2026: Grok Bot signs in through Cursor's addresses.
+
+**Register it.** `IDP_CIMD` and `IDP_DCR` can stay off:
+
+```sh
+olliefms idp client add --name "Grok Bot" --public \
+  --redirect-uri https://www.cursor.com/agents/mcp/oauth/callback \
+  --redirect-uri https://www.cursor.com/bot/mcp/oauth/callback \
+  --redirect-uri http://localhost:8787/callback
+```
+
+Give people the client id, and the steps in [connect.md](connect.md#grok-bot). There is no secret. The first and last
+addresses are in [Grok's guide](https://docs.grok.com/build/agents-window/mcp), for its web and desktop apps. The one
+with `/bot/` is only in the [document Cursor publishes](https://cursor.com/oauth/mcp-client.json) about its programs.
+That document also lists one address on `grok.com` and one on `127.0.0.1`, which are left out here because we don't know
+that Grok Bot uses them. Add one only if sign-in is refused for exactly that address.
+
+**The other two ways:**
+
+- By its web address: Grok says it can. The host to allow would be `cursor.com`, which lets in every program Cursor
+  publishes there, not only Grok Bot.
+- By registering itself: we expect OllieFMS to refuse it, if it asks for all these addresses at once. They are on
+  different hosts, and a program that registers itself may use only one.
+
+**A server on a private network** needn't be opened to the internet. Grok Bot can join a Tailscale network:
+
+- An administrator of the tailnet, and of the Grok team if there is one, allows it as
+  [Grok's guide](https://docs.grok.com/grok-bot/private-networks) describes. The tailnet's plan has to support custom
+  node attributes. If new devices need approval there, approve each person's Grok device too.
+- Bots reach the server only by its full name, such as `https://fleet.example.ts.net/mcp`, never by a short name or a Tailscale
+  IP address. That name has to be `OLLIE_URL` too.
+- Grok's devices carry the attribute `custom:grokbot`. Use it in the tailnet's policy to let them reach this server
+  and nothing else.
+
+With `tailscale serve`, repeat the path in the target, because Tailscale takes it off before it passes a request on:
+`tailscale serve --bg --set-path=/mcp http://127.0.0.1:3100/mcp`. A guide to running OllieFMS itself behind Tailscale is
+being written, and will be among the server's
+[guides](https://github.com/olliefms/olliefms-server/tree/main/docs/operations).
+
+**If it signs in but every call is refused** with "This origin is not allowed", the bot sends an `Origin`
+header with its calls. This server doesn't log it: look in your proxy's log. Add it to `OLLIE_MCP_ALLOWED_ORIGINS` only
+if it belongs to Grok or Cursor.
 
 ## Settings
 

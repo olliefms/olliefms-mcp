@@ -19,11 +19,38 @@ With a client id, the first line is
 **ChatGPT:** with developer mode on, add a connector with the address and choose OAuth. Enter the client id if you were
 given one.
 
+**Grok Bot:** see [below](#grok-bot).
+
 OllieFMS may then ask whether the program may act for you. If you entered no client id, it also shows where the
 program comes from, such as claude.ai. Allow it only if you started this yourself just now.
 
 **On your own computer,** when the server can't be reached from the internet: see
 [On one computer](setup.md#on-one-computer).
+
+### Grok Bot
+
+> **Not tested yet.** No Grok Bot has connected to OllieFMS so far. These steps come from Grok's own pages on
+> [connectors](https://docs.grok.com/grok-bot/computer-and-apps) and [MCP](https://docs.grok.com/grok-bot/mcp), read
+> on 23 December 2026.
+
+You need the address and a client id from your administrator.
+
+1. **If your OllieFMS is on a Tailscale network,** open **Connect apps** in Grok, add **Tailscale** and sign in to
+   it. Skip this for a server on the internet.
+2. In Grok's desktop app, choose **Add a custom connector** at the bottom of **Connect apps**. Give it a name and
+   choose the type **Remote HTTPS**.
+3. Enter the address as the **Server URL**, with `/mcp` at the end, and the **Client ID**. Leave the **Client secret**
+   empty. Choose **Add plugin**. For a server on a private network, Grok asks you to approve it first.
+4. Choose **Authenticate**, sign in to OllieFMS and press **Allow**. Do this on a device that can open OllieFMS
+   itself: on a Tailscale network, one that is signed in to it. Grok gives you about 10 minutes.
+
+**Have it ask first.** Grok decides by itself which actions need your approval, and most run without. In **Settings**,
+**General**, under **Bot**, keep **Auto Review** on: without it your rules are ignored. Then add a custom rule set to
+**Ask first**, such as "Ask first before using make_lasting_change in OllieFMS, or anything there that deletes,
+cancels, sends or pays". Grok's own judgement applies the rule, so don't rely on it alone. A bot also works while you
+aren't looking: an account that can do only what the bot needs is safer than an administrator's.
+
+Grok doesn't take MCP events yet, so ask it to look, rather than to tell you when something happens.
 
 ## What to ask
 
