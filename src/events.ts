@@ -144,6 +144,8 @@ export interface EventsOptions {
   api: Api;
   library: Library;
   subscribers: Subscribers;
+  /** Offer events by a stream too, and not only by polling. */
+  streams: boolean;
   /** Null when there is no address to receive on, as over stdio. */
   webhooks: { testOrigins: string[] } | null;
   /** Over stdio every request is the same caller's. */
@@ -176,7 +178,8 @@ export class Events {
   }
 
   private build(records: boolean): EventsExtension {
-    const { webhooks, subscribers, callerOf, log } = this.options;
+    const { streams, webhooks, subscribers, callerOf, log } = this.options;
+    const delivery = streams ? {} : { push: false as const };
     const extension = new EventsExtension({
       checkIntervalMs: CHECK_MS,
       defaultNextPollMs: POLL_MS,
@@ -203,6 +206,7 @@ export class Events {
     extension.registerEvent("notification", {
       description:
         "Something OllieFMS thinks this person should know: a truck running late, a permit about to expire, an invoice that did not arrive, maintenance due. For trip.changed, read me.tripChanges: it has every change the driver has yet to confirm, and this only the latest.",
+      delivery,
       inputSchema: notificationInput,
       payloadSchema: z.object({
         type: z.string(),
@@ -264,6 +268,7 @@ export class Events {
     extension.registerEvent("record.changed", {
       description:
         "Somebody or something changed a record in OllieFMS: a load booked, a stop reached, a document added, an invoice paid. Says what changed, from what, to what.",
+      delivery,
       inputSchema: recordInput,
       payloadSchema: z.object({
         type: z.string(),

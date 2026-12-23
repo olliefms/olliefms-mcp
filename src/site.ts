@@ -10,7 +10,7 @@ import {
   ResourceTemplate,
   requireBearerAuth,
 } from "@modelcontextprotocol/server";
-import { Api } from "./api.js";
+import { Api, UPLOAD_TIMEOUT_MS } from "./api.js";
 import type { Config } from "./config.js";
 import { Events, Subscribers } from "./events.js";
 import { FileLinks, serveLink } from "./files.js";
@@ -24,6 +24,8 @@ import type { FileAccess } from "./tools.js";
 
 const FILES = "/mcp/files/";
 const MAX_REQUEST_BYTES = 20 * 1024 * 1024;
+/** Longer than any call takes. */
+const HOLD_MS = UPLOAD_TIMEOUT_MS + 60_000;
 
 const callerIn = (auth: AuthInfo | undefined) => auth?.extra?.caller as Caller | undefined;
 
@@ -96,6 +98,7 @@ export function openSite(
     api,
     library,
     subscribers,
+    streams: config.streams,
     webhooks: config.webhooks ? { testOrigins: config.webhookTestOrigins } : null,
     callerOf: (ctx) => callerIn(ctx.http?.authInfo) ?? null,
     log,
@@ -111,6 +114,7 @@ export function openSite(
         { api, caller, knowledge, files: linkedFiles(links, caller), all: config.tools === "all" },
         shelf,
         events,
+        config.streams,
       );
       server.registerResource(
         "file",
@@ -128,7 +132,15 @@ export function openSite(
       );
       return server;
     },
-    { maxRequestBodySize: MAX_REQUEST_BYTES, onerror: (error) => log(`mcp: ${error.message}`) },
+    {
+      maxRequestBodySize: MAX_REQUEST_BYTES,
+      // Its own stream, of changes to the list of tools: with none allowed, it refuses each at once.
+      ...(config.streams ? {} : { maxSubscriptions: 0 }),
+      onerror: (error) => {
+        if (config.streams || !error.message.startsWith("subscriptions/listen refused"))
+          log(`mcp: ${error.message}`);
+      },
+    },
   );
 
   let missed = false;
@@ -246,6 +258,11 @@ export function openSite(
       const auth = await admit(new Request(`${config.url}/mcp`, { headers }));
       if (auth instanceof Response) {
         return send(auth, res);
+      }
+      if (!config.streams) {
+        // A 2025 program that cancels a call in the same request is never answered, and would keep it open.
+        const timer = setTimeout(() => res.destroy(), HOLD_MS);
+        res.once("close", () => clearTimeout(timer));
       }
       req.auth = auth;
       return tools(req, res);

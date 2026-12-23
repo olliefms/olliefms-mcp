@@ -17,16 +17,28 @@ export const INFO = {
   websiteUrl: "https://github.com/olliefms/olliefms-mcp",
 };
 
-/** The server as one caller sees it: only what they may do is there at all. */
-export function buildServer(context: ToolContext, shelf: SkillShelf, events: Events): McpServer {
+/**
+ * The server as one caller sees it: only what they may do is there at all. Without streams it doesn't offer to tell
+ * of changes to its lists, which programs would open one for.
+ */
+export function buildServer(
+  context: ToolContext,
+  shelf: SkillShelf,
+  events: Events,
+  streams = true,
+): McpServer {
   const skills = shelf.for(new Toolbox(context).operations);
   const extensions: ServerExtension[] = [];
   if (skills.length) extensions.push(skillsExtension(skills));
   const followed = events.for(context.caller);
   if (followed) extensions.push(followed);
+  const fixed = { listChanged: false };
   const server = new McpServer(INFO, {
     instructions: instructions(context, skills.length > 0),
     extensions,
+    ...(streams
+      ? {}
+      : { capabilities: { tools: fixed, resources: fixed, ...(skills.length ? { prompts: fixed } : {}) } }),
   });
   registerViews(server, registerTools(server, context), context.all);
   registerSkills(server, skills);

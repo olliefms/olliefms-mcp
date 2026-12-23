@@ -84,7 +84,7 @@ const TRANSIENT = new Set([502, 503, 504]);
 const IN_PROGRESS = "https://olliefms.org/problems/idempotency-in-progress";
 const ATTEMPTS = 3;
 const TIMEOUT_MS = 60_000;
-const UPLOAD_TIMEOUT_MS = 300_000;
+export const UPLOAD_TIMEOUT_MS = 300_000;
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 

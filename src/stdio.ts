@@ -206,7 +206,14 @@ export async function runStdio(config: Config, account: Account, shelf: SkillShe
     expiresAt: Number.POSITIVE_INFINITY,
   };
   subscribers.saw(caller);
-  const events = new Events({ api, library, subscribers, webhooks: null, callerOf: () => caller });
+  const events = new Events({
+    api,
+    library,
+    subscribers,
+    streams: true,
+    webhooks: null,
+    callerOf: () => caller,
+  });
   await library.open();
   serveStdio(
     async () =>

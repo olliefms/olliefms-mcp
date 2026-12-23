@@ -222,7 +222,8 @@ Lines in the log name the company's address.
 **Running it.**
 
 - Run exactly one copy, for the reason [below](#what-to-know). On Cloud Run and the like, set both the least and the
-  most instances to one, and keep the processor on between requests, or events sent to webhooks stop.
+  most instances to one, and keep the processor on between requests, or events sent to webhooks stop. To have it stop
+  while nobody calls, see [Letting it sleep](#letting-it-sleep).
 - Let that copy take many requests at once, such as 500. Each program that follows events holds one open for minutes, and
   Cloud Run's usual 80 would soon be taken. Give it memory to match, and watch how much it uses.
 - Limit requests by client address on `/mcp` at the load balancer. Anybody can ask for made-up names under your domain,
@@ -230,8 +231,30 @@ Lines in the log name the company's address.
 - An address of the operator's own, such as `admin.example.com`, fits `OLLIE_URL` like any other. Leave it out of the load
   balancer's rule if agents shouldn't reach the operator's functions.
 - `/mcp/health` answers at any host name, so a health check can call it by IP address. It doesn't ask OllieFMS.
-- Allow long requests, five minutes or more: following events is one.
+- Allow long requests, five minutes or more: a large upload can be one, and
+  following events is one unless streams are off.
 - `login`, `logout` and `stdio` [on one computer](#on-one-computer) need one company's address in `OLLIE_URL`.
+
+### Letting it sleep
+
+Where an open request or a waiting copy costs money, as on Cloud Run, set both of these:
+
+```
+OLLIE_MCP_STREAMS=off
+OLLIE_MCP_WEBHOOKS=off
+```
+
+Then no request stays open for events: each ends with its answer, a stream is refused at once, and nothing needs to run
+between requests. Whatever goes wrong, a request to `/mcp` is cut after six minutes. The least number of instances can be zero, with the processor on only during requests. The most is still one.
+
+- Agents can still follow events, by asking again. A program that follows does so about every ten seconds while it runs,
+  so the copy stays awake as long as one does. It carries on from its own place after a sleep.
+- Links to files last up to 15 minutes, and end early if the copy stops before that. The agent can make a new one.
+- The first call after a sleep takes longer: it reads OllieFMS's operations and checks the sign-in again.
+- A health check or uptime check on `/mcp/health` wakes it, or keeps it awake.
+
+With only one of the two off, keep a copy running with its processor on: webhooks are sent between requests, and
+streams are open requests.
 
 ## Settings
 
@@ -245,7 +268,8 @@ All are environment variables. An unknown `OLLIE_MCP_` name stops it from starti
 | `OLLIE_MCP_PORT` | `3100` | |
 | `OLLIE_MCP_TOOLS` | `common` | `common`: about 25 tools, with the rest found by name. `all`: a tool for each operation, for programs that search tools themselves. That is nearly 400, too many for most |
 | `OLLIE_MCP_CREDENTIAL_TOOLS` | `off` | `on` also offers the operations that take or give out passwords and secrets: setting a password, registering a client, registering or pairing a tablet, creating a webhook, mail server settings. What passes through an agent stays in its history, often on someone else's computers |
-| `OLLIE_MCP_WEBHOOKS` | `on` | Lets an agent have events sent to an https address of its own. The address is checked first, and private networks are refused. `off` leaves following by stream and by polling |
+| `OLLIE_MCP_STREAMS` | `on` | Lets an agent follow events by a request that stays open for minutes. `off` refuses such requests at once, and leaves polling and webhooks: see [Letting it sleep](#letting-it-sleep). Doesn't matter to `stdio` |
+| `OLLIE_MCP_WEBHOOKS` | `on` | Lets an agent have events sent to an https address of its own. The address is checked first, and private networks are refused. `off` leaves streams and polling |
 | `OLLIE_MCP_ALLOWED_ORIGINS` | none | Other sites whose pages may call this server from a browser, separated by commas. List them in the server's `CORS_ORIGINS` as well, or they can't sign in. With many companies, `{tenant}` as the first part means that company's own page only |
 | `OLLIE_MCP_UPLOAD_MAX_MB` | `25` | The largest upload by link. Keep it the same as the server's `DOCUMENT_MAX_MB` |
 | `OLLIE_MCP_WEBHOOK_TEST_ORIGINS` | none | For development only: addresses exempt from the https and private-network rules |

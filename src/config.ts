@@ -15,6 +15,8 @@ export interface Config {
   credentials: boolean;
   /** Browser origins, besides OllieFMS's own, whose pages may call this server. May have `{tenant}` too. */
   allowedOrigins: string[];
+  /** Let programs follow by a request that stays open. Without it every request ends with its answer. */
+  streams: boolean;
   webhooks: boolean;
   /** For trying webhooks out on one computer. */
   webhookTestOrigins: string[];
@@ -27,6 +29,7 @@ const KNOWN = new Set([
   "OLLIE_MCP_TOOLS",
   "OLLIE_MCP_CREDENTIAL_TOOLS",
   "OLLIE_MCP_ALLOWED_ORIGINS",
+  "OLLIE_MCP_STREAMS",
   "OLLIE_MCP_WEBHOOKS",
   "OLLIE_MCP_WEBHOOK_TEST_ORIGINS",
   "OLLIE_MCP_UPLOAD_MAX_MB",
@@ -134,6 +137,7 @@ export function readConfig(env: Record<string, string | undefined>): Config {
     tools: choice("OLLIE_MCP_TOOLS", env.OLLIE_MCP_TOOLS, ["common", "all"]),
     credentials: choice("OLLIE_MCP_CREDENTIAL_TOOLS", env.OLLIE_MCP_CREDENTIAL_TOOLS, ["off", "on"]) === "on",
     allowedOrigins,
+    streams: choice("OLLIE_MCP_STREAMS", env.OLLIE_MCP_STREAMS, ["on", "off"]) === "on",
     webhooks: choice("OLLIE_MCP_WEBHOOKS", env.OLLIE_MCP_WEBHOOKS, ["on", "off"]) === "on",
     webhookTestOrigins: list("OLLIE_MCP_WEBHOOK_TEST_ORIGINS", env.OLLIE_MCP_WEBHOOK_TEST_ORIGINS),
     uploadMaxBytes: whole("OLLIE_MCP_UPLOAD_MAX_MB", env.OLLIE_MCP_UPLOAD_MAX_MB, 25, 1024) * 1024 * 1024,
