@@ -74,6 +74,22 @@ describe("the toolbox", () => {
     );
   });
 
+  it("makes the id a report is saved once by: the same for the same report, another for the next", async () => {
+    const submit = operation("me.submitInspection");
+    expect(submit.input.properties).not.toHaveProperty("submissionId");
+    expect(submit.input.required).not.toContain("submissionId");
+    const { fetch, asked } = fakeFetch({ body: { id: "r1" } });
+    const id = "7d0a1c9e-3f55-4c1b-9a55-0d6a1f2b3c4d";
+    const report = { kind: "pre_trip", truckId: id, inspectedAt: "2026-12-23T13:00:00Z", signedName: "Dee" };
+    const { signedName, ...rest } = report;
+    for (const input of [report, { signedName, ...rest }, { ...report, inspectedAt: "2026-12-24T13:00:00Z" }])
+      expect((await box(fetch).run(submit, input)).isError).toBeUndefined();
+    const ids = asked.map(({ init }) => JSON.parse(String(init.body)).submissionId);
+    expect(ids[0]).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-8[0-9a-f]{3}-8[0-9a-f]{3}-[0-9a-f]{12}$/);
+    expect(ids[1]).toBe(ids[0]);
+    expect(ids[2]).not.toBe(ids[0]);
+  });
+
   it("asks for miles to be left to the server, where the server works them out", () => {
     const { fetch } = fakeFetch({});
     const about = (id: string) => box(fetch).explainOperation(operation(id));

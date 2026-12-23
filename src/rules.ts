@@ -29,6 +29,9 @@ const LASTING_IDS = new Set([
   // A driver's word that they know of a change. It can't be taken back, and nobody asks them again.
   "me.confirmTrip",
   "trips.confirmFor",
+  // A driver's signature, and the carrier's certification on the reports that name the defect.
+  "me.reviewInspection",
+  "maintenance.complete",
   "webhooks.retryDelivery",
   "webhooks.update",
   "instance.tenants.create",

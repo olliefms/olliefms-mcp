@@ -407,6 +407,58 @@ describe("a day's work", () => {
     expect(refused.failed).toBe(true);
   });
 
+  it("sends an inspection the driver signed once, and has them review it once it is settled", async () => {
+    const { items: trips } = (await use(owner, "trips_list", { status: "dispatched,in_transit" })).json();
+    const { truck, drivers } = trips.find((t: { tripNumber: string }) => t.tripNumber === `TR-${run}`);
+    const seated = await use(owner, "make_change", {
+      operation: "trucks.setRoster",
+      input: { id: truck.id, driverIds: [drivers[0].id] },
+    });
+    expect(seated.failed, seated.text).toBe(false);
+    const form = (await use(driver, "read_data", { operation: "me.inspectionForm", input: {} })).json();
+    expect(form.units).toHaveLength(1);
+    const items = form.items.truck.map(({ key }: { key: string }, i: number) => ({
+      key,
+      result: i ? "ok" : "defect",
+    }));
+    const report = {
+      operation: "me.submitInspection",
+      input: {
+        kind: "pre_trip",
+        truckId: form.units[0].id,
+        inspectedAt: new Date().toISOString(),
+        signedName: "Dee Driver",
+        truck: { items, defects: [{ itemKey: items[0].key, description: "Pulls to the left" }] },
+      },
+    };
+    const signed = await use(driver, "make_lasting_change", report);
+    expect(signed.failed, signed.text).toBe(false);
+    expect((await use(driver, "make_lasting_change", report)).json().id).toBe(signed.json().id);
+    const listed = await use(owner, "read_data", {
+      operation: "maintenance.inspections.list",
+      input: { withDefects: true, truckId: form.units[0].id },
+    });
+    expect(listed.json().items).toHaveLength(1);
+    const { defectId } = listed.json().items[0].units[0].defects[0];
+    const closed = await use(owner, "make_lasting_change", {
+      operation: "maintenance.defects.close",
+      input: { id: defectId, note: "Road crown, checked by the shop" },
+    });
+    expect(closed.failed, closed.text).toBe(false);
+    const toSign = (await use(driver, "read_data", { operation: "me.inspectionForm", input: {} })).json();
+    expect(toSign.toReview).toMatchObject([{ id: signed.json().id }]);
+    const reviewed = await use(driver, "make_lasting_change", {
+      operation: "me.reviewInspection",
+      input: { id: signed.json().id, signedName: "Dee Driver" },
+    });
+    expect(reviewed.failed, reviewed.text).toBe(false);
+    const sheet = await use(driver, "read_data", {
+      operation: "me.inspectionPdf",
+      input: { id: signed.json().id },
+    });
+    expect(sheet.failed, sheet.text).toBe(false);
+  });
+
   it("explains a mistake so that it can be mended", async () => {
     const wrong = await use(owner, "loads_create", { customer: "Acme", stopz: [] });
     expect(wrong.failed).toBe(true);
