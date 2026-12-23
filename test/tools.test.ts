@@ -50,7 +50,8 @@ describe("the toolbox", () => {
   it("says how to read the history, where the server names who and what acted", () => {
     const { fetch } = fakeFetch({});
     const history = operation("events.list");
-    const about = (o: ReturnType<typeof operation>) => JSON.parse(box(fetch).explainOperation(o)).about as string;
+    const about = (o: ReturnType<typeof operation>) =>
+      JSON.parse(box(fetch).explainOperation(o)).about as string;
     expect(about(history)).toContain("clientName is the program");
     expect(about(history)).toContain("related");
     const without = (gone: string[]) => ({
