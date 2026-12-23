@@ -1,4 +1,5 @@
 import { forbiddenHere, riskOf } from "./rules.js";
+import { filterSchema, orNothing, reworded, wordsFor } from "./words.js";
 
 /** A JSON Schema, as the server's OpenAPI document writes it. */
 export type Schema = {
@@ -71,6 +72,21 @@ export type OpenApi = {
 
 const METHODS = ["get", "post", "put", "patch", "delete"];
 
+/** What there is at a path for somebody who is signed in. */
+export function offered(
+  item: Record<string, unknown>,
+): [method: string, raw: RawOperation & { operationId: string }][] {
+  return METHODS.flatMap((method) => {
+    const raw = item[method] as RawOperation | undefined;
+    // A public operation is for somebody with no account: a customer's tracking page, a tablet's unlock.
+    if (!raw?.operationId || raw["x-required-scopes"] === undefined) return [];
+    if (successOf(raw)?.content?.["text/event-stream"]) return [];
+    return [[method, raw as RawOperation & { operationId: string }] as const];
+  }) as [string, RawOperation & { operationId: string }][];
+}
+const successOf = (raw: RawOperation) =>
+  Object.entries(raw.responses ?? {}).find(([status]) => status.startsWith("2"))?.[1];
+
 /** The names this server adds to an operation's own inputs. */
 export const EXTRA = { fields: "fields", key: "idempotencyKey", file: "base64", files: "files" } as const;
 
@@ -90,7 +106,9 @@ function inline(schema: Schema, all: Record<string, Schema>, within: string[] = 
     if (value && typeof value === "object") return inline(value as Schema, all, within);
     return value;
   };
-  return joined(Object.fromEntries(Object.entries(schema).map(([key, value]) => [key, copy(value)])));
+  return orNothing(
+    joined(Object.fromEntries(Object.entries(schema).map(([key, value]) => [key, copy(value)]))),
+  );
 }
 
 const isObject = (schema: Schema | undefined): schema is Schema & { properties: Record<string, Schema> } =>
@@ -147,21 +165,20 @@ const firstSentence = (text: string) => text.split(/(?<=\.)\s/)[0] ?? "";
 function compile(
   path: string,
   method: string,
-  raw: RawOperation,
+  raw: RawOperation & { operationId: string },
   prefix: string,
   all: Record<string, Schema>,
-): Operation | null {
+): Operation {
   const id = raw.operationId;
-  const success = Object.entries(raw.responses ?? {}).find(([status]) => status.startsWith("2"))?.[1];
-  // A public operation is for somebody with no account: a customer's tracking page, a tablet's unlock.
-  if (!id || raw["x-required-scopes"] === undefined || success?.content?.["text/event-stream"]) return null;
+  const success = successOf(raw);
 
   const properties: Record<string, Schema> = {};
   const required: string[] = [];
   const named = (where: string) => (raw.parameters ?? []).filter((p) => p.in === where);
   for (const p of [...named("path"), ...named("query")]) {
     const schema = inline(p.schema ?? {}, all);
-    properties[p.name] = p.description ? { ...schema, description: p.description } : schema;
+    const said = p.description ? { ...schema, description: p.description } : schema;
+    properties[p.name] = p.in === "query" ? filterSchema(said) : said;
     if (p.required || p.in === "path") required.push(p.name);
   }
 
@@ -210,7 +227,7 @@ function compile(
     section: raw.tags?.[0] ?? "other",
     summary: raw.summary ?? firstSentence(description) ?? id,
     description,
-    scopes: raw["x-required-scopes"].map((s) => (s.startsWith(prefix) ? s.slice(prefix.length) : s)),
+    scopes: (raw["x-required-scopes"] ?? []).map((s) => (s.startsWith(prefix) ? s.slice(prefix.length) : s)),
     risk: riskOf(id, method),
     input: {
       type: "object",
@@ -244,20 +261,19 @@ export class Catalog {
   /** Left out on purpose, with what to say instead. */
   readonly withheld: ReadonlyMap<string, string>;
 
-  constructor(doc: OpenApi, options: { credentials: boolean }) {
+  constructor(raw: OpenApi, options: { credentials: boolean }) {
+    const doc = reworded(raw, wordsFor(raw).description);
     const operations = new Map<string, Operation>();
     const withheld = new Map<string, string>();
     for (const [path, item] of Object.entries(doc.paths)) {
-      for (const method of METHODS) {
-        if (!item[method]) continue;
+      for (const [method, found] of offered(item)) {
         const operation = compile(
           path,
           method,
-          item[method] as RawOperation,
+          found,
           doc["x-scope-prefix"] ?? "",
           doc.components?.schemas ?? {},
         );
-        if (!operation) continue;
         const why = forbiddenHere(operation, options);
         if (why) withheld.set(operation.id, why);
         else operations.set(operation.id, operation);

@@ -146,7 +146,7 @@ describe("privileges", () => {
 
   it("reads every list and report the owner can", async () => {
     const found = await use(owner, "find_operations", { query: "", area: "loads" });
-    expect(found.text).toContain("loads.list (read_data)");
+    expect(found.text).toContain("loads.list (loads_list)");
     const spec = (await (await fetch(`${PUBLIC}/openapi.json`)).json()) as {
       paths: Record<string, { get?: { operationId: string; parameters?: { required?: boolean }[] } }>;
     };

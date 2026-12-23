@@ -4,6 +4,7 @@ import type { CallToolResult, McpServer } from "@modelcontextprotocol/server";
 import { SkillsExtension, skillEntry } from "@modelcontextprotocol/server/ext/skills";
 import * as z from "zod/v4";
 import { text } from "./results.js";
+import { asTools } from "./tools.js";
 
 interface Skill {
   name: string;
@@ -24,7 +25,10 @@ export class SkillShelf {
       .map((e) => e.name);
     const skills = await Promise.all(
       names.sort().map(async (name) => {
-        const content = await readFile(`${root}/${name}/SKILL.md`, "utf8");
+        const written = await readFile(`${root}/${name}/SKILL.md`, "utf8");
+        // The head names operations as the API does, for this server.
+        const head = /^---\n[\s\S]*?\n---\n/.exec(written)?.[0] ?? "";
+        const content = head + asTools(written.slice(head.length));
         const entry = await skillEntry(name, { "SKILL.md": content });
         const { description, metadata } = entry.frontmatter as {
           description: string;

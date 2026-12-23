@@ -132,9 +132,9 @@ does not start with them.
 
 ### Grok Bot
 
-> **Only the sign-in is tested.** On 23 December 2026 a Grok Bot signed in as a driver. We don't know yet
-> that it can read and change records. The rest comes from Grok's and Cursor's own pages, read the same day: Grok Bot
-> signs in through Cursor's addresses.
+> **Signing in and reading are tested.** On 23 December 2026 a Grok Bot signed in as a driver over
+> Tailscale and read records. It hasn't changed any yet. The rest comes from Grok's and Cursor's own pages, read the same
+> day: Grok Bot signs in through Cursor's addresses.
 
 **Register it.** `IDP_CIMD` and `IDP_DCR` can stay off:
 
