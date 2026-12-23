@@ -168,9 +168,8 @@ that Grok Bot uses them. Add one only if sign-in is refused for exactly that add
   and nothing else.
 
 With `tailscale serve`, repeat the path in the target, because Tailscale takes it off before it passes a request on:
-`tailscale serve --bg --set-path=/mcp http://127.0.0.1:3100/mcp`. A guide to running OllieFMS itself behind Tailscale is
-being written, and will be among the server's
-[guides](https://github.com/olliefms/olliefms-server/tree/main/docs/operations).
+`tailscale serve --bg --set-path=/mcp http://127.0.0.1:3100/mcp`. The server's
+[Tailscale guide](https://github.com/olliefms/olliefms-server/blob/main/docs/operations/tailscale.md) has the rest.
 
 **If pressing Allow does nothing,** upgrade OllieFMS: pull request 161 (23 December 2026) lets the browser follow Grok's
 address to where it forwards.

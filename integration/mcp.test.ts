@@ -408,7 +408,12 @@ describe("a day's work", () => {
   });
 
   it("sends an inspection the driver signed once, and has them review it once it is settled", async () => {
-    const { items: trips } = (await use(owner, "trips_list", { status: "dispatched,in_transit" })).json();
+    const { items: trips } = (
+      await use(owner, "trips_list", {
+        status: "dispatched,in_transit",
+        fields: ["tripNumber", "truck", "drivers"],
+      })
+    ).json();
     const { truck, drivers } = trips.find((t: { tripNumber: string }) => t.tripNumber === `TR-${run}`);
     const seated = await use(owner, "make_change", {
       operation: "trucks.setRoster",
@@ -469,6 +474,48 @@ describe("a day's work", () => {
       input: { id: signed.json().id },
     });
     expect(sheet.failed, sheet.text).toBe(false);
+  });
+
+  it("keeps the trailer picked for a trip until the driver hooks it", async () => {
+    const add = async (unitNumber: string) => {
+      const input = { unitNumber, type: "dry_van" };
+      const added = await use(owner, "make_change", { operation: "trailers.create", input });
+      expect(added.failed, added.text).toBe(false);
+      return added.json().id as string;
+    };
+    const planned = await add(`P-${run}`);
+    const wrong = await add(`W-${run}`);
+    const { items: trips } = (
+      await use(owner, "trips_list", {
+        status: "dispatched,in_transit",
+        fields: ["tripNumber", "truck", "drivers"],
+      })
+    ).json();
+    const { id } = trips.find((t: { tripNumber: string }) => t.tripNumber === `TR-${run}`);
+    const calledFor = async () => {
+      const trip = await use(owner, "trips_get", { id, fields: ["trailers", "trailersFollowTruck"] });
+      const { trailers, trailersFollowTruck } = trip.json();
+      return [trailersFollowTruck, trailers.map((t: { id: string }) => t.id)];
+    };
+    const hook = async (trailers: unknown[]) => {
+      const hooked = await use(driver, "make_change", { operation: "me.hookTrailers", input: { trailers } });
+      expect(hooked.failed, hooked.text).toBe(false);
+    };
+    await hook([{ trailerId: wrong }]);
+    const picked = await use(owner, "make_change", {
+      operation: "trips.update",
+      input: { id, trailerIds: [planned] },
+    });
+    expect(picked.failed, picked.text).toBe(false);
+    expect(await calledFor()).toEqual([false, [planned]]);
+    await hook([]);
+    expect(await calledFor()).toEqual([false, [planned]]);
+    await hook([{ unitNumber: `P-${run}` }]);
+    expect((await calledFor())[1]).toEqual([planned]);
+    // Another one hooked takes its place.
+    await hook([{ trailerId: wrong }]);
+    expect((await calledFor())[1]).toEqual([wrong]);
+    await hook([]);
   });
 
   it("explains a mistake so that it can be mended", async () => {
