@@ -80,7 +80,7 @@ Grok doesn't take MCP events yet, so ask it to look, rather than to tell you whe
   have two agents that both follow and change the same records, they hear each other: tell them who does what.
 - "Let our trucks' tablets send photos, except truck 12." It asks before it changes what tablets may do. It never
   sees the code that pairs a tablet.
-- "Which tablets are low on battery, or haven't reported today?"
+- "Which tablets are low on battery, or have gone quiet?"
 - "Who changed this trip, and with what?" "What did you change today?" The history names the person and the program, if
   your account may read it.
 
