@@ -439,6 +439,16 @@ describe("a day's work", () => {
       input: { withDefects: true, truckId: form.units[0].id },
     });
     expect(listed.json().items).toHaveLength(1);
+    const waiting = async () =>
+      (
+        await use(owner, "read_data", {
+          operation: "maintenance.inspections.list",
+          input: { awaitsReview: true, truckId: form.units[0].id },
+        })
+      ).json().items;
+    expect(await waiting()).toMatchObject([
+      { units: [{ awaitsReview: true, defects: [{ certification: null }] }] },
+    ]);
     const { defectId } = listed.json().items[0].units[0].defects[0];
     const closed = await use(owner, "make_lasting_change", {
       operation: "maintenance.defects.close",
@@ -447,11 +457,13 @@ describe("a day's work", () => {
     expect(closed.failed, closed.text).toBe(false);
     const toSign = (await use(driver, "read_data", { operation: "me.inspectionForm", input: {} })).json();
     expect(toSign.toReview).toMatchObject([{ id: signed.json().id }]);
+    expect((await waiting())[0].units[0].defects[0].certification).not.toBeNull();
     const reviewed = await use(driver, "make_lasting_change", {
       operation: "me.reviewInspection",
       input: { id: signed.json().id, signedName: "Dee Driver", readAt: new Date().toISOString() },
     });
     expect(reviewed.failed, reviewed.text).toBe(false);
+    expect(await waiting()).toEqual([]);
     const sheet = await use(driver, "read_data", {
       operation: "me.inspectionPdf",
       input: { id: signed.json().id },
