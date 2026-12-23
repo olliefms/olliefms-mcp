@@ -176,17 +176,17 @@ describe("a day's work", () => {
     };
     const customerId = await make("customers.create", { name: `Acme ${run}` });
     const address = { line1: "1 Main St", city: "Memphis", state: "TN", postalCode: "38103" };
-    const facility = (name: string) =>
+    const facility = (name: string, lng: number) =>
       make("facilities.create", {
         name: `${name} ${run}`,
         address,
         lat: 35.14,
-        lng: -90.05,
+        lng,
         timezone: "America/Chicago",
         driverInstructions: `Gate C for ${name}`,
         contacts: [{ name: "Dock", phone: "901-555-0100", forDrivers: true }, { name: "Pat in accounts" }],
       });
-    const [from, to] = [await facility("Shipper"), await facility("Receiver")];
+    const [from, to] = [await facility("Shipper", -90.05), await facility("Receiver", -92.29)];
     const driverId = await make("drivers.create", { name: "Dee Driver", principalId: driverPrincipal });
     const truckId = await make("trucks.create", { unitNumber: `T-${run}` });
 
@@ -217,12 +217,17 @@ describe("a day's work", () => {
     expect(trip.failed, trip.text).toBe(false);
     const sent = await use(owner, "trips_dispatch", { id: trip.json().id });
     expect(sent.failed, sent.text).toBe(false);
-    // This server has no routing service, so its lines are straight.
+    // Drawn in the background, from the server's own map of main roads.
     const routeOf = async (operation: string, input: object) =>
       (await use(owner, "read_data", { operation, input })).json();
-    const route = await routeOf("trips.route", { id: trip.json().id });
-    expect(route).toMatchObject({ status: "off", attribution: null });
-    expect(route.legs.at(-1)).toMatchObject({ kind: "straight", loaded: true });
+    const routed = () => routeOf("trips.route", { id: trip.json().id });
+    await expect.poll(async () => (await routed()).legs.at(-1).kind, { timeout: 20_000 }).toBe("road");
+    const route = await routed();
+    expect(route).toMatchObject({ provider: "highways", attribution: expect.stringContaining("USGS") });
+    expect(route.legs.at(-1)).toMatchObject({ provider: "highways", loaded: true });
+    // Memphis to Little Rock.
+    expect(route.legs.at(-1).miles).toBeGreaterThan(125);
+    expect(route.legs.at(-1).miles).toBeLessThan(160);
     expect(route.legs.at(-1)).not.toHaveProperty("ahead");
     const drawn = await routeOf("loads.route", { id: loadId, fields: ["legs.ahead"] });
     expect(drawn.legs[0].ahead).toMatchObject({ type: "LineString" });
