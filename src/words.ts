@@ -1,33 +1,55 @@
-import type { OpenApi, Schema } from "./operations.js";
+import { type OpenApi, offered, type Schema } from "./operations.js";
 
 const METHOD = "(?:GET|POST|PUT|PATCH|DELETE)";
-const ROUTE = new RegExp(
-  `\\b(${METHOD}(?:(?:, ?|/|\\|| and | or )${METHOD})*)\\s(/v1/[\\w{}/.-]*[\\w}])`,
-  "g",
-);
-const routeOf = (method: string, path: string) =>
-  `${method.toUpperCase()} ${path.replaceAll(/\{[^}]*\}/g, "{}")}`;
+const PATH = "/v1/[\\w{}/.-]*[\\w}]";
+const ROUTE = new RegExp(`(, )?\\b(${METHOD}(?:(?:, ?|/|\\|| and | or )${METHOD})*)\\s(${PATH})`, "g");
+const GUIDE_ROUTE = new RegExp(`${ROUTE.source}(\\?[^\\s\`),;]*)?`, "g");
+const BARE = new RegExp(PATH, "g");
+const plain = (path: string) => path.replaceAll(/\{[^}]*\}/g, "{}");
 
 /**
  * The server describes its API to people who write programs: routes, headers, comma lists. An agent has names and
  * inputs instead. Status codes stay, since a refusal here names them too.
  */
-export function wordsFor(doc: OpenApi): (text: string) => string {
-  const ids = new Map<string, string>();
+export function wordsFor(doc: OpenApi) {
+  const ids = new Map<string, Map<string, string>>();
   for (const [path, item] of Object.entries(doc.paths))
-    for (const [method, raw] of Object.entries(item)) {
-      const id = (raw as { operationId?: string }).operationId;
-      if (id) ids.set(routeOf(method, path), id);
-    }
-  return (text) =>
-    text
-      .replace(ROUTE, (said, methods: string, path: string) => {
-        const names = (methods.match(/[A-Z]+/g) ?? []).map((method) => ids.get(routeOf(method, path)));
-        return names.every(Boolean) ? names.join(" and ") : said;
-      })
-      .replace(/\s*Accepts Idempotency-Key\./g, "")
-      .replace(/: one, or several separated by commas(?: \(or the parameter repeated\))?/g, "")
-      .replace(/\bPATCH (\w+) with null\b/g, "Set $1 to null");
+    ids.set(
+      plain(path),
+      new Map(offered(item).map(([method, raw]) => [method.toUpperCase(), raw.operationId])),
+    );
+  /** The operations meant, or null when one of them isn't here to be called. */
+  const named = (methods: string, path: string) => {
+    const there = ids.get(plain(path));
+    const names = (methods.match(/[A-Z]+/g) ?? []).map((method) => there?.get(method));
+    return names.every(Boolean) ? names.join(" and ") : null;
+  };
+  return {
+    /** For a description, which stands by itself. */
+    description: (text: string) =>
+      text
+        .replace(ROUTE, (said, comma: string | undefined, methods: string, path: string) => {
+          const names = named(methods, path);
+          return names ? `${comma ? ", use " : ""}${names}` : said;
+        })
+        .replace(BARE, (path, at: number, all: string) => {
+          const there = [...(ids.get(plain(path))?.values() ?? [])];
+          const [only] = there;
+          return there.length === 1 && only && !/[A-Z]\s$/.test(all.slice(0, at)) ? only : path;
+        })
+        .replace(/\s*Accepts Idempotency-Key\./g, "")
+        .replace(/: one, or several separated by commas(?: \(or the parameter repeated\))?/g, "")
+        .replace(/\bPATCH (\w+) with null\b/g, "Set $1 to null"),
+    /** The guide goes on about a route ("DELETE undoes it"), so there the name is put before it. */
+    guide: (text: string) =>
+      text.replace(
+        GUIDE_ROUTE,
+        (said, comma: string | undefined, methods: string, path: string, query: string | undefined) => {
+          const names = named(methods, path);
+          return names ? `${comma ?? ""}${names} (${methods} ${path}${query ?? ""})` : said;
+        },
+      ),
+  };
 }
 
 /** The same document with every description in an agent's words. */

@@ -83,7 +83,7 @@ export class Library {
       return {
         catalog: new Catalog(doc, this.options),
         version: doc.info?.version ?? "unknown",
-        guide: chapters(wordsFor(doc)(guide)),
+        guide: chapters(wordsFor(doc).guide(guide)),
       };
     });
     this.until = this.now() + FRESH_MS;

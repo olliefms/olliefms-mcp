@@ -4,11 +4,12 @@ import { Api } from "../src/api.js";
 import type { OpenApi, Schema } from "../src/operations.js";
 import { SkillShelf } from "../src/skills.js";
 import { COMMON, EXAMPLES, Toolbox } from "../src/tools.js";
+import { documentInput } from "../src/views.js";
 import { wordsFor } from "../src/words.js";
 import { caller, catalog, knowledge, operation } from "./fixtures.js";
 
 const doc = JSON.parse(readFileSync(new URL("./openapi.json", import.meta.url), "utf8")) as OpenApi;
-const words = wordsFor(doc);
+const { description, guide } = wordsFor(doc);
 const box = (all = false) =>
   new Toolbox({ api: new Api("http://ollie"), caller: caller(), knowledge, files: {} as never, all });
 const input = (id: string, name: string) => operation(id).input.properties?.[name] as Schema;
@@ -21,18 +22,42 @@ it.each([
   ["GET\n/v1/loads", "loads.list"],
   ["POST /v1/nothing/here", "POST /v1/nothing/here"],
   ["GET and DELETE /v1/me", "GET and DELETE /v1/me"],
+  [
+    "To change one stop, PATCH /v1/loads/{id}/stops/{stopId} instead.",
+    "To change one stop, use loads.updateStop instead.",
+  ],
+  ["/v1/trips/{id}/route draws it", "trips.route draws it"],
+  ["/v1/loads/{id}", "/v1/loads/{id}"],
+  ["POST /v1/devices/pair", "POST /v1/devices/pair"],
   ["On a trip. Accepts Idempotency-Key.", "On a trip."],
   ["is refused (409 stop-order)", "is refused (409 stop-order)"],
   ["PATCH miles with null to go back", "Set miles to null to go back"],
 ])("says %j as %j", (said, meant) => {
-  expect(words(said)).toBe(meant);
+  expect(description(said)).toBe(meant);
+});
+
+it.each([
+  [
+    "PUT /v1/trips/{id}/completion closes it; DELETE reopens it",
+    "trips.complete (PUT /v1/trips/{id}/completion) closes it; DELETE reopens it",
+  ],
+  ["`GET /v1/loads?status=open`", "`loads.list (GET /v1/loads?status=open)`"],
+  ["GET /v1/me/changes/stream streams", "GET /v1/me/changes/stream streams"],
+])("puts the name before a route in the guide: %j", (said, meant) => {
+  expect(guide(said)).toBe(meant);
+});
+
+it("makes one schema for add_document, however many servers are built", () => {
+  const add = operation("documents.create");
+  expect(documentInput(add)).toBe(documentInput(add));
 });
 
 it("leaves no words for a web client in what an agent reads of an operation", () => {
   for (const o of catalog.operations.values()) {
     const said = JSON.stringify([o.summary, o.description, o.input]);
     expect(said, o.id).not.toMatch(/Accepts Idempotency-Key|parameter repeated/);
-    expect(said, o.id).not.toMatch(/(GET|POST|PUT|PATCH|DELETE) \/v1/);
+    // The address a browser comes back to is meant as one.
+    if (o.id !== "modules.connect") expect(said, o.id).not.toMatch(/\/v1\//);
   }
 });
 
