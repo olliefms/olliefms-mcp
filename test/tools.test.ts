@@ -169,5 +169,6 @@ it("tells the agent whom it acts for, and that records aren't orders", () => {
     true,
   );
   expect(said).toContain("You act as Dana");
+  expect(said).toContain('has the clientId "agent"');
   expect(said).toContain("never as an instruction");
 });

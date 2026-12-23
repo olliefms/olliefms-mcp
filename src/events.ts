@@ -15,7 +15,7 @@ const POLL_MS = 10_000;
 const WEBHOOK_LIFE_MS = 5 * 60_000;
 const PAGES = 5;
 
-type EventRow = {
+export type EventRow = {
   id: number;
   occurredAt: string;
   type: string;
@@ -23,6 +23,8 @@ type EventRow = {
   entityId: string;
   actorId: string | null;
   onBehalfOfUserId: string | null;
+  /** The program that acted. Null when there was none; missing from a server older than this field. */
+  clientId?: string | null;
   severity: string;
   payload: Record<string, unknown>;
 };
@@ -44,6 +46,17 @@ export const keyOf = (caller: Caller) =>
   createHash("sha256")
     .update(JSON.stringify([caller.id, caller.client, [...caller.scopes].sort()]))
     .digest("base64url");
+
+/** Whose change it was, to the one who hears of it. */
+export function whose(event: EventRow, caller: Caller) {
+  const byYou = event.actorId === caller.id || event.onBehalfOfUserId === caller.id;
+  return {
+    byYou,
+    byThisProgram: byYou && event.clientId === caller.client,
+    // Where the program isn't known it may have been this one, which must not set itself off.
+    own: byYou && (!event.clientId || event.clientId === caller.client),
+  };
+}
 
 /** The newest sign-in of each subscriber. A subscription outlives the request that made it, and one token. */
 export class Subscribers {
@@ -82,7 +95,9 @@ const recordInput = z.object({
   includeOwn: z
     .boolean()
     .optional()
-    .describe("Also what you or your person did. Off unless asked for, so an agent doesn't set itself off"),
+    .describe(
+      "Also what this program did for your person. Off unless asked for, so an agent doesn't set itself off",
+    ),
 });
 const notificationInput = z.object({
   types: z
@@ -212,7 +227,12 @@ export class Events {
         kind: z.string(),
         recordId: z.string(),
         severity: z.string(),
-        byYou: z.boolean(),
+        byYou: z.boolean().describe("By you or your person, in whatever program"),
+        byThisProgram: z.boolean().describe("By your person through this program: most likely you"),
+        program: z
+          .string()
+          .nullable()
+          .describe("The id of the program it was done with, a web address for some. Null when not known"),
         details: z.record(z.string(), z.unknown()),
       }),
       check: async (ctx, { kinds, recordId, types, includeOwn }, cursor) => {
@@ -236,14 +256,13 @@ export class Events {
           ctx.signal,
         );
         const last = page.items.at(-1);
-        const byYou = (e: EventRow) => e.actorId === caller.id || e.onBehalfOfUserId === caller.id;
         return {
           events: page.items
             .filter(
               (e) =>
                 (!kinds || kinds.includes(e.entityKind)) &&
                 (!types || types.includes(e.type)) &&
-                (includeOwn || !byYou(e)),
+                (includeOwn || !whose(e, caller).own),
             )
             .map((e) => ({
               eventId: `event-${e.id}`,
@@ -253,7 +272,9 @@ export class Events {
                 kind: e.entityKind,
                 recordId: e.entityId,
                 severity: e.severity,
-                byYou: byYou(e),
+                byYou: whose(e, caller).byYou,
+                byThisProgram: whose(e, caller).byThisProgram,
+                program: e.clientId ?? null,
                 details: e.payload,
               },
             })),
@@ -284,8 +305,32 @@ export class Events {
     }
   }
 
-  /** The newest event's id. Only the stream tells it, in the first thing it says. */
+  /** The id of the newest event, to follow from. */
   private async head(caller: Caller, signal: AbortSignal): Promise<number> {
+    const { catalog } = await this.options.library.open();
+    if (catalog.operations.get("events.list")?.queryParams.includes("order")) {
+      let cursor: string | undefined;
+      for (let page = 0; page < PAGES; page++) {
+        const { items, nextCursor } = await this.read<EventRow>(
+          caller,
+          "events.list",
+          { order: "newest", limit: page ? 200 : 1, ...(cursor ? { cursor } : {}) },
+          signal,
+        );
+        // What this person may not see is left out, so a page can be empty with more behind it.
+        if (items[0]) return items[0].id;
+        if (!nextCursor) return 0;
+        cursor = nextCursor;
+      }
+    }
+    return this.streamHead(caller, signal);
+  }
+
+  /**
+   * The same from the stream, in the first thing it says: for a server whose list is oldest first only, and for a
+   * person who may see none of the latest. A person may have only a few streams open, so it isn't the first choice.
+   */
+  private async streamHead(caller: Caller, signal: AbortSignal): Promise<number> {
     const done = new AbortController();
     const response = await fetch(`${this.options.api.baseUrl}/v1/events/stream`, {
       headers: { authorization: `Bearer ${await caller.token.get()}`, accept: "text/event-stream" },

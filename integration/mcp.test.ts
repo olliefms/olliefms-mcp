@@ -331,14 +331,15 @@ describe("events", () => {
     });
     await change(`by ${delivery}`);
     for await (const event of subscription) {
-      expect(event.data).toMatchObject({ type: "load.updated", recordId: loadId, byYou: true });
+      expect(event.data).toMatchObject({ type: "load.updated", recordId: loadId });
+      expect(event.data).toMatchObject({ byYou: true, byThisProgram: true, program: "agent" });
       expect(event.data.details).toMatchObject({ after: { notes: `by ${delivery}` } });
       break;
     }
     await client.close();
   });
 
-  it("calls a webhook, and leaves out the person's own changes unless asked", async () => {
+  it("calls a webhook, and leaves out what this program did unless asked", async () => {
     const events = new EventsClientExtension({ webhook: { url: `http://127.0.0.1:${HOOK_PORT}/hook` } });
     const receive = events.createWebhookHandler();
     const { toNodeHandler } = await import("@modelcontextprotocol/node");
@@ -349,17 +350,21 @@ describe("events", () => {
     const loud = await events.subscribe({ name: "record.changed", arguments: { includeOwn: true } });
     const quiet = await events.subscribe({ name: "record.changed", arguments: {} });
     expect(loud.deliveryMode).toBe("webhook");
-    let heard = 0;
+    const heard: unknown[] = [];
     void (async () => {
-      for await (const _ of quiet) heard += 1;
+      for await (const event of quiet) heard.push(event.data);
     })().catch(() => {});
     await change("by webhook");
     for await (const event of loud) {
       expect(event.data).toMatchObject({ type: "load.updated" });
       break;
     }
-    await new Promise((resolve) => setTimeout(resolve, 6_000));
-    expect(heard).toBe(0);
+    // The same person, in the app.
+    const app = api(await signIn("owner", "mcp-integration-owner", "app"));
+    await app.loads.update(loadId, { notes: "in the app" });
+    await expect.poll(() => heard.length, { timeout: 15_000 }).toBe(1);
+    expect(heard[0]).toMatchObject({ byYou: true, byThisProgram: false, program: "app" });
+    expect(heard[0]).toMatchObject({ details: { after: { notes: "in the app" } } });
     await client.close();
     hook.closeAllConnections();
     hook.close();

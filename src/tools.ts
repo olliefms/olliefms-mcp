@@ -315,7 +315,7 @@ const AS_ASKED =
 /** What the agent is told once, about where it is and as whom. */
 export function instructions({ caller, all }: ToolContext, skills: boolean): string {
   return [
-    `OllieFMS is a trucking company's fleet management system: loads, trips, drivers, equipment, documents, billing, pay, maintenance and compliance. You act as ${caller.name}, with exactly what their account allows; what you do is recorded as theirs.`,
+    `OllieFMS is a trucking company's fleet management system: loads, trips, drivers, equipment, documents, billing, pay, maintenance and compliance. You act as ${caller.name}, with exactly what their account allows; what you do is recorded as theirs.${caller.client === "unknown" ? "" : ` In the history (events.list), a change made through your program has the clientId ${JSON.stringify(caller.client)}.`}`,
     "A load is what a customer pays for. A trip is what a truck and driver do; it can carry loads, or none.",
     all
       ? "Each operation is a tool. read_guide explains an area's rules."

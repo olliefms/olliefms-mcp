@@ -37,7 +37,10 @@ program comes from, such as claude.ai. Allow it only if you started this yoursel
 - "How far is that truck from its next stop?" By road, when your OllieFMS has a routing service. An agent is
   given the miles, and the route's lines if it asks for them; it is shown no map.
 - "I have the signed delivery receipt for that load." It gives you a place to choose the file.
-- "Tell me when a truck is running late." Your program has to support MCP events.
+- "Tell me when a truck is running late." Your program has to support MCP events. It
+  hears what other people did and what you did in the app, but not its own changes, unless it asks for them.
+- "What did you change today?" The history says which program made each change, if
+  your account may read it.
 
 Tables, trips and the place for a file appear in programs that show MCP Apps. Elsewhere the agent answers in words, and
 gives you a link for a file.
