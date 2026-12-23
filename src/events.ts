@@ -21,6 +21,7 @@ export type EventRow = {
   type: string;
   entityKind: string;
   entityId: string;
+  actorKind: string;
   actorId: string | null;
   onBehalfOfUserId: string | null;
   /** The program that acted. Null when there was none; missing from a server older than this field. */
@@ -39,6 +40,8 @@ type NotificationRow = {
   title: string;
   body: string;
   path: string;
+  /** selfPath: the driver's own page, given only to the driver it is about. */
+  payload: Record<string, unknown>;
   urgency: "high" | "normal";
   createdAt: string;
 };
@@ -232,7 +235,7 @@ export class Events {
                 urgency: n.urgency,
                 kind: n.entityKind,
                 recordId: n.entityId,
-                path: n.path,
+                path: typeof n.payload?.selfPath === "string" ? n.payload.selfPath : n.path,
               },
             })),
           cursor: String(some.at(-1)?.id ?? newest),
@@ -263,14 +266,21 @@ export class Events {
           .string()
           .nullable()
           .describe("The id of the program it was done with, a web address for some. Null when not known"),
+        whoKind: z
+          .string()
+          .describe("user, service (a program with its own account), device (a truck's tablet) or system"),
         who: z
           .string()
           .nullable()
-          .describe("Who made the change, by name. Null for the system, and where your person isn't told"),
+          .describe(
+            "The name of who made the change; for a device, the number of its truck. Null for the system, and where it isn't known or your person isn't told",
+          ),
         programName: z
           .string()
           .nullable()
-          .describe("The program's name. (unverified) after it means that the program chose it itself"),
+          .describe(
+            "The program's name. Repeat it with what stands in brackets, a web host or (unverified): the program chose the rest. Null when not known",
+          ),
         details: z.record(z.string(), z.unknown()),
       }),
       check: async (ctx, { kinds, recordId, types, includeOwn }, cursor) => {
@@ -313,6 +323,7 @@ export class Events {
                 byYou: whose(e, caller).byYou,
                 byThisProgram: whose(e, caller).byThisProgram,
                 program: e.clientId ?? null,
+                whoKind: e.actorKind,
                 who: e.actorName ?? null,
                 programName: e.clientName ?? null,
                 details: e.payload,

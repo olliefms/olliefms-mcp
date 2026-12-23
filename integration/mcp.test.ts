@@ -487,7 +487,11 @@ describe("events", () => {
     for await (const event of subscription) {
       expect(event.data).toMatchObject({ type: "load.updated", recordId: loadId });
       expect(event.data).toMatchObject({ byYou: true, byThisProgram: true, program: "agent" });
-      expect(event.data).toMatchObject({ who: expect.any(String), programName: "Test agent" });
+      expect(event.data).toMatchObject({
+        whoKind: "user",
+        who: expect.any(String),
+        programName: "Test agent",
+      });
       expect(event.data.details).toMatchObject({ after: { notes: `by ${delivery}` } });
       break;
     }
