@@ -8,7 +8,7 @@ metadata:
 # Plan and dispatch a trip
 
 1. **Read the load** (`loads.get`). A stop that already has a `trip` is covered. A first stop with no time yet stops a dispatch: get it scheduled first.
-2. **Who is free:** `trips.list` with `status` `["assigned", "dispatched", "in_transit"]` over the load's days shows who is busy and where they end up. `positions.latest` shows where trucks are now.
+2. **Who is free:** `trips.list` with `status` `["assigned", "dispatched", "in_transit"]` over the load's days shows who is busy and where they end up. `positions.latest` shows where trucks are now, with the town in `near` where there is one.
 3. **Can they do it:** `hos.plan` with the driver, the miles and the stops says whether the hours are there. It is a plan, not the logbook; say so when it is close.
 4. **Create the trip** with `trips.create`: `truckId`, `driverId` and `stops` as `[{"loadStopId": "…"}]` in driving order. Leave the driver out to take whoever is seated in the truck, and `trailerIds` to take what is hooked to it. Check what the answer picked.
    - Name `trailerIds` only for a trailer the person chose for this trip. Where trips have `trailersFollowTruck`, it says which it is: `true`, the trailers are only what the truck pulls and change with it until dispatch; `false`, they were picked, and stay on the trip until the driver hooks them or others in their place. Leave it out when you write: the server works it out. The exception is when the person wants this trip to keep the very trailer the truck pulls today, whatever it pulls by then: send `false`.
