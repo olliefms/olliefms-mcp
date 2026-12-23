@@ -285,7 +285,9 @@ const TRIP = [
   "drivers",
   "trailers",
   "loadedMiles",
+  "loadedMilesSource",
   "deadheadMiles",
+  "deadheadMilesSource",
   "notes",
   "origin.facility",
   ...[

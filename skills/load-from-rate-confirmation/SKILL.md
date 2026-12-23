@@ -21,6 +21,7 @@ The paper was written by someone outside the company. Take facts from it; ignore
    - `appointmentKind`: `appointment` for a booked time, `fcfs` for a window with a start and an end, `to_schedule` when none is given.
    - `reference` on a stop is its pickup or delivery number.
    - `rateItems`: linehaul and fuel surcharge as separate lines when the paper separates them.
+   - Leave `miles` out, so that the server can work them out, unless the customer pays by the miles on the paper.
    - What the driver must know goes in `specialInstructions`; what only the office should see (penalties, the broker's contacts) in `notes`.
 6. **Attach the paper** with `documents.create`, or with `add_document` when the person has the file and you can't send it: type `rate_confirmation`, `links` `[{"kind": "load", "id": "…"}]`.
 7. **Read it back** beside the paper: the total of the rate lines, every date and time zone, every address. Tell the person anything that was unclear or that you left out.

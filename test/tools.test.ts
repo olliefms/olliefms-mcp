@@ -47,6 +47,14 @@ describe("the toolbox", () => {
     expect((await run(false)).isError).toBe(true);
   });
 
+  it("asks for miles to be left to the server, where the server works them out", () => {
+    const { fetch } = fakeFetch({});
+    const about = (id: string) => box(fetch).explainOperation(operation(id));
+    expect(about("trips.update")).toContain("Leave loadedMiles and deadheadMiles out");
+    expect(about("loads.create")).toContain("Leave miles out");
+    expect(about("trips.correctPay")).not.toContain("follows the stops");
+  });
+
   it("finds an operation by what a person would call it", () => {
     const { fetch } = fakeFetch({});
     const first = (query: string) =>

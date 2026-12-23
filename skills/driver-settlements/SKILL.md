@@ -10,8 +10,9 @@ metadata:
 1. `settlements.run` drafts a statement for every driver with something to settle, for the period that last ended. It answers what it made and whom it `skipped`, and why.
 2. Read each draft (`settlements.get`):
    - A line whose `amount` is null can't be worked out yet: a rate or the miles are missing on that trip.
+   - A trip cancelled after dispatch has no empty miles until somebody enters them, and the statement can't be approved before that. Ask what was really driven (0 for none) and enter it with `trips.correctPay`. Never offer the suggested number there: it is the whole planned run.
    - `incompleteTripIds` are trips that would count if they were closed.
-   - Compare miles, extra stops and detention with the trip. Compare the total with the driver's last few statements and explain a large difference.
+   - Compare miles, extra stops and detention with the trip. Its `loadedMilesSource` and `deadheadMilesSource` say whether a person `entered` the miles or they were `calculated` from the route. On a closed trip nothing points out an entered number that is far off, so compare it with `loaded` and `deadhead` under `suggestedMiles` yourself. Compare the total with the driver's last few statements and explain a large difference.
    - Look at `skipped` deductions and what `carriedOut` moves to the next one.
 3. Put right what is wrong at its source: the trip (`trips.correctPay` once it is closed), the expense, or a one-off `payAdjustments.create` with a note the driver will understand. `settlements.hold` keeps a line for next time.
 4. Show the person a table: driver, earnings, deductions, net. Point out the ones you doubt.

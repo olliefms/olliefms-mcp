@@ -149,8 +149,20 @@ const aboutLines = ({ lines }: Operation) =>
     ? `The lines themselves are long lists of coordinates and are left out; to draw them, name them in "fields" (${lines.join(", ")}) beside the others you need. When attribution isn't null, show it with what you tell of the route. No route here replaces a truck navigator, whoever its provider is: never give it as one to follow. highways, the server's own map of main roads, also knows no low bridges, weight limits or hazmat rules. hazmat not_checked means the freight is hazardous and the road takes no account of it.`
     : "";
 
+/** A number an agent sends along unasked would stop the server from keeping that number right. */
+const aboutMiles = ({ input, answerFields, risk }: Operation) => {
+  // A pay correction on a closed trip is the person's own number.
+  if (risk !== "change") return "";
+  const kept = ["miles", "loadedMiles", "deadheadMiles"].filter(
+    (name) => input.properties?.[name] && answerFields.includes(`${name}Source`),
+  );
+  return kept.length
+    ? `Leave ${kept.join(" and ")} out unless the person gives the number: one that is sent counts as entered by a person and no longer follows the stops. null goes back to the calculated one, or leaves it empty where the server only suggests miles.`
+    : "";
+};
+
 const describe = (operation: Operation) =>
-  [operation.summary, operation.description, aboutLines(operation)]
+  [operation.summary, operation.description, aboutLines(operation), aboutMiles(operation)]
     .filter((part, i, all) => part && all.indexOf(part) === i)
     .join("\n\n");
 

@@ -156,7 +156,9 @@ All are environment variables. An unknown `OLLIE_MCP_` name stops it from starti
   shows how to list what programs changed. With an older server, an agent that follows changes hears nothing its own
   person did, in the app or elsewhere.
 - **Limits by scope don't grow by themselves.** If you limited a program with `--scope` or `IDP_CIMD_SCOPES`, add what
-  later versions of OllieFMS introduce, such as `positions:read:self`, which shows drivers where their own truck is.
+  later versions of OllieFMS introduce, such as `positions:read:self`, which shows drivers where
+  their own truck is. A person who was signed in before an upgrade gets what it added to their role only after they
+  sign out and connect the program again.
 - **Run one copy.** Upload links and event subscriptions are kept in memory. A restart ends open links; programs
   renew their subscriptions and carry on from where they were.
 - **Events and links use the person's last token.** When it ends, events wait, and nothing is lost, until the
