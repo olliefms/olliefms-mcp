@@ -268,6 +268,50 @@ describe("a day's work", () => {
       contacts: [{ name: "Dock", phone: "901-555-0100" }],
     });
     expect(JSON.stringify(stops)).not.toContain("Pat in accounts");
+    // The office changes the trip, and sees when the driver knows.
+    const noted = await use(owner, "make_change", {
+      operation: "trips.update",
+      input: { id, notes: "Use the north gate" },
+    });
+    expect(noted.failed, noted.text).toBe(false);
+    const confirming = async () =>
+      (await use(owner, "trips_get", { id, fields: ["confirmations"] })).json().confirmations[0];
+    expect(await confirming()).toMatchObject({
+      waiting: { what: "changed", changes: [{ what: "trip_notes" }] },
+    });
+    const news = (await use(driver, "read_data", { operation: "me.tripChanges", input: {} })).json().items;
+    expect(news).toMatchObject([{ tripId: id, changes: [{ now: { text: "Use the north gate" } }] }]);
+    const confirm = { operation: "me.confirmTrip", input: { tripId: id, version: news[0].version } };
+    expect((await use(driver, "make_change", confirm)).failed).toBe(true);
+    const knows = await use(driver, "make_lasting_change", confirm);
+    expect(knows.failed, knows.text).toBe(false);
+    expect(await confirming()).toMatchObject({
+      waiting: null,
+      confirmed: { version: news[0].version, via: "app" },
+    });
+    // Changed again between hearing and confirming, the newer change still waits. Then the office makes a call.
+    const renote = (notes: string) =>
+      use(owner, "make_change", { operation: "trips.update", input: { id, notes } });
+    const heard = async () =>
+      (await use(driver, "read_data", { operation: "me.tripChanges", input: {} })).json().items[0];
+    await renote("Use the south gate");
+    const { version } = await heard();
+    await renote("Use the east gate");
+    const late = await use(driver, "make_lasting_change", {
+      operation: "me.confirmTrip",
+      input: { tripId: id, version },
+    });
+    expect(late.failed, late.text).toBe(false);
+    expect((await heard()).changes).toMatchObject([
+      { was: { text: "Use the south gate" }, now: { text: "Use the east gate" } },
+    ]);
+    const { planVersion, drivers } = (await use(owner, "trips_get", { id })).json();
+    const phoned = await use(owner, "make_lasting_change", {
+      operation: "trips.confirmFor",
+      input: { id, driverId: drivers[0].id, version: planVersion },
+    });
+    expect(phoned.failed, phoned.text).toBe(false);
+    expect(await confirming()).toMatchObject({ waiting: null, confirmed: { via: "office" } });
     const minuteAgo = new Date(Date.now() - 60_000).toLocaleString("sv-SE", { timeZone: "America/Chicago" });
     const arrived = await use(driver, "trips_updateStop", {
       id,

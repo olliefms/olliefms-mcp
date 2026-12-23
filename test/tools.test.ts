@@ -63,6 +63,17 @@ describe("the toolbox", () => {
     expect(about(without(["actorName"]))).not.toContain("actorName");
   });
 
+  it("has a driver told of a change before it is confirmed for them", () => {
+    const { fetch } = fakeFetch({});
+    for (const id of ["me.confirmTrip", "trips.confirmFor"]) {
+      expect(operation(id).risk).toBe("lasting");
+      expect(box(fetch).explainOperation(operation(id)), id).toMatch(/Only (after|when)/);
+    }
+    expect(box(fetch).explainOperation(operation("me.confirmTrip"))).toContain(
+      "never one from a notification",
+    );
+  });
+
   it("asks for miles to be left to the server, where the server works them out", () => {
     const { fetch } = fakeFetch({});
     const about = (id: string) => box(fetch).explainOperation(operation(id));

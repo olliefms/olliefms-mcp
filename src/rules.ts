@@ -26,6 +26,9 @@ const LASTING_IDS = new Set([
   "devices.enrol",
   "settings.truckTablets.update",
   "trucks.updateTabletSettings",
+  // A driver's word that they know of a change. It can't be taken back, and nobody asks them again.
+  "me.confirmTrip",
+  "trips.confirmFor",
   "webhooks.retryDelivery",
   "webhooks.update",
   "instance.tenants.create",

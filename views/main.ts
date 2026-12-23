@@ -316,6 +316,28 @@ function stopItem(stop: Stop, places: Tips[]): HTMLElement {
 const miles = (value: unknown, source: unknown) =>
   typeof value === "number" && source === "calculated" ? `${show(value, "", place)} (calculated)` : value;
 
+type Confirmation = {
+  driver: { name: string };
+  waiting: { what: string; since: string; changes: { what: string; stopName: string | null }[] } | null;
+};
+const ENDS: Record<string, string> = {
+  taken_back: "the trip was taken back",
+  cancelled: "the trip was canceled",
+  tonu: "the truck was not used",
+  reassigned: "they are no longer on this trip",
+};
+/** A driver who may not know of a change yet. */
+function unconfirmed({ driver, waiting }: Confirmation): HTMLElement | false {
+  if (!waiting) return false;
+  const news = waiting.changes.map(
+    ({ what, stopName }) => `${plain(what).toLowerCase()}${stopName ? ` at ${stopName}` : ""}`,
+  );
+  return el("p", {
+    className: "bad",
+    textContent: `${driver.name} has not confirmed: ${ENDS[waiting.what] ?? [...new Set(news)].join(", ")}. Waiting since ${when(waiting.since, place)}.`,
+  });
+}
+
 function trip(view: View & { view: "trip" }): Child[] {
   const { trip: t, calls, tips } = view;
   const status = el("p", { role: "status" });
@@ -354,6 +376,7 @@ function trip(view: View & { view: "trip" }): Child[] {
         el("span", {}, el("span", { className: "quiet", textContent: `${name} ` }), value),
       ),
     ),
+    ...((t.confirmations ?? []) as Confirmation[]).map(unconfirmed),
     typeof t.notes === "string" && el("p", { textContent: t.notes }),
     stops?.length && el("h2", { textContent: "Stops" }),
     stops?.length && el("ol", {}, ...stops.map((stop) => stopItem(stop, tips ?? []))),

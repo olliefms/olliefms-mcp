@@ -178,6 +178,14 @@ const aboutTablets = ({ id, answerFields }: Operation) =>
     ? "A device is a truck's tablet. health is its last report: battery, on power, app version, and what it has not sent yet. lastSeenAt is when it last called. Both are null when there is none yet. A device that is disabled or revoked is not in use: leave it out when asked which tablets have gone quiet."
     : "";
 
+/** The office counts on these, so an agent that tidies them away leaves a driver heading to the wrong place. */
+const CONFIRMING: Record<string, string> = {
+  "me.confirmTrip":
+    "Only after you have told the person every change me.tripChanges lists for the trip, the old and the new, and they said they know. Reading the changes yourself is not that. Send the version from that same answer, never one from a notification, which names only the latest changes, or a trip's planVersion: either would confirm what the person never heard. If the answer still has something waiting, it is newer: tell them that too.",
+  "trips.confirmFor":
+    "Only when the person says that this driver was told. That the driver's app was sent the change is not that. First read the trip's confirmations and planVersion together, and go through everything waiting for that driver with the person: if all of it was told, send that planVersion. If any of it wasn't, or came later, don't confirm: the driver has to hear it first.",
+};
+
 /** The API gives the history no words of its own. */
 const aboutHistory = ({ id, answerFields, queryParams }: Operation) => {
   if (id !== "events.list" || !answerFields.includes("actorName")) return "";
@@ -200,6 +208,7 @@ const describe = (operation: Operation) =>
     aboutHours(operation),
     aboutTablets(operation),
     aboutHistory(operation),
+    CONFIRMING[operation.id],
   ]
     .filter((part, i, all) => part && all.indexOf(part) === i)
     .join("\n\n");
