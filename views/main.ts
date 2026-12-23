@@ -6,7 +6,7 @@ import {
   type McpUiHostContext,
 } from "@modelcontextprotocol/ext-apps";
 import type { Tips, View } from "../src/views.js";
-import { at, compare, label, type Place, paper, plain, show, when } from "./format.js";
+import { at, compare, day, label, type Place, paper, plain, show, when } from "./format.js";
 
 const root = document.getElementById("view") as HTMLElement;
 const app = new App({ name: "OllieFMS", version: "1.0.0" });
@@ -232,20 +232,25 @@ type Stop = Record<string, string | number | boolean | null> & {
 };
 
 /** One tip, with how far it can be trusted. */
-function tipLine(tip: Record<string, unknown>): HTMLElement {
-  const hazard = tip.topic === "hazard";
+function tipLine(tip: Record<string, unknown>, zone?: string): HTMLElement {
   const said = [tip.answer && plain(tip.answer), tip.text].filter(Boolean).join(". ");
-  const doubt = tip.status !== "current" && plain(tip.status);
+  const photos = (tip.photoIds as string[]).length;
+  const more = [
+    tip.source === "office" && "from the office",
+    `last confirmed ${day(String(tip.lastConfirmedAt), place, zone)}`,
+    tip.place && "spot on the map in OllieFMS",
+    photos && `${photos} ${photos > 1 ? "photos" : "photo"} in OllieFMS`,
+  ].filter(Boolean);
   return el(
     "li",
     {},
-    el("span", { className: hazard ? "bad" : "quiet", textContent: `${plain(tip.topic)}: ` }),
-    el("span", { className: "told", textContent: said || "See the place or photo in OllieFMS" }),
-    doubt && el("span", { className: "bad", textContent: ` ${doubt}` }),
     el("span", {
-      className: "quiet",
-      textContent: ` as of ${when(String(tip.lastConfirmedAt).slice(0, 10), place)}`,
+      className: tip.topic === "hazard" ? "bad" : "quiet",
+      textContent: `${plain(tip.topic)}: `,
     }),
+    said && el("span", { className: "told", textContent: `${said} ` }),
+    tip.status !== "current" && el("span", { className: "bad", textContent: `${plain(tip.status)} ` }),
+    el("span", { className: "quiet", textContent: `(${more.join(", ")})` }),
   );
 }
 
@@ -301,7 +306,7 @@ function stopItem(stop: Stop, places: Tips[]): HTMLElement {
       .filter((p) => p.stopIds.includes(String(stop.id)))
       .flatMap((p) => [
         el("h3", { textContent: "Tips" }),
-        el("ul", {}, ...p.tips.map(tipLine)),
+        el("ul", {}, ...p.tips.map((tip) => tipLine(tip, stop.timezone ? String(stop.timezone) : undefined))),
         p.more > 0 && el("p", { className: "quiet", textContent: `${p.more} more in OllieFMS` }),
       ]),
   );
@@ -348,7 +353,7 @@ function trip(view: View & { view: "trip" }): Child[] {
     typeof t.notes === "string" && el("p", { textContent: t.notes }),
     stops?.length && el("h2", { textContent: "Stops" }),
     stops?.length && el("ol", {}, ...stops.map((stop) => stopItem(stop, tips ?? []))),
-    !tips && el("p", { className: "bad", textContent: "Tips could not be read. Try Refresh." }),
+    tips === null && el("p", { className: "bad", textContent: "Tips could not be read. Try Refresh." }),
     calls?.length !== 0 && el("h2", { textContent: "Latest check calls" }),
     !calls && el("p", { className: "bad", textContent: "They could not be read. Try Refresh." }),
     ...(calls ?? []).map((c) =>

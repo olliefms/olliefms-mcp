@@ -88,6 +88,10 @@ export function show(value: unknown, column: string, place: Place = {}): string 
     : text;
 }
 
+/** The day a moment fell on, in the zone given or the reader's own. */
+export const day = (value: string, { locale, timeZone }: Place = {}, zone?: string): string =>
+  new Date(value).toLocaleDateString(locale, { dateStyle: "medium", timeZone: zone ?? timeZone });
+
 /** Orders two values as a person expects: numbers by size, text by letter, nothing last whichever way. */
 export function compare(a: unknown, b: unknown, down = false): number {
   const empty = (v: unknown) => v === null || v === undefined || v === "";

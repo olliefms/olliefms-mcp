@@ -18,7 +18,8 @@ export type View = {
       view: "trip";
       trip: Record<string, unknown>;
       calls: Record<string, unknown>[] | null;
-      tips: Tips[] | null;
+      /** Null when they could not be read, absent when this account or server has none to read. */
+      tips?: Tips[] | null;
     }
   | { view: "document"; about: [label: string, value: string][]; send: Send; key: string; link: Link | null }
 );
@@ -27,7 +28,7 @@ export type Tips = {
   facilityName: string;
   stopIds: string[];
   tips: Record<string, unknown>[];
-  /** Tips left out for length, never a hazard. */
+  /** Tips left out for length, never a hazard or one that another contradicts. */
   more: number;
 };
 export type Link = { url: string; until: string };
@@ -192,7 +193,7 @@ export function registerViews(server: McpServer, box: Toolbox, all: boolean): vo
             ? tipsOf((said.value as { items: Tips[] }).items)
             : tips
               ? null
-              : [];
+              : undefined;
         return shown(
           server,
           {
@@ -201,13 +202,17 @@ export function registerViews(server: McpServer, box: Toolbox, all: boolean): vo
             at: now(),
             trip: value,
             calls: recent,
-            tips: advice,
+            ...(tips && { tips: advice }),
           },
           text(
             JSON.stringify({
               ...value,
               checkCalls: recent ?? "could not be read",
-              tips: advice ?? "could not be read",
+              tips:
+                advice?.map(({ more, ...place }) => ({
+                  ...place,
+                  ...(more && { more: `${more} more, which trips.tips has` }),
+                })) ?? (tips ? "could not be read" : "not available to this account or on this server"),
             }),
           ),
           "tell them about it in words.",
@@ -317,6 +322,7 @@ const TIP = [
   "reports",
   "lastConfirmedAt",
   "photoIds",
+  "source",
 ];
 /** The server puts hazards first, then what nobody doubts. */
 const tipsOf = (places: Tips[]): Tips[] =>
@@ -324,8 +330,10 @@ const tipsOf = (places: Tips[]): Tips[] =>
     .filter(({ tips }) => tips.length)
     .map(({ facilityName, stopIds, tips }) => {
       const kept = tips.filter(
-        ({ topic }, i) =>
-          topic === "hazard" || tips.slice(0, i).filter((t) => t.topic === topic).length < TIPS_A_TOPIC,
+        ({ topic, doubts }, i) =>
+          topic === "hazard" ||
+          (doubts as string[]).includes("conflicting") ||
+          tips.slice(0, i).filter((t) => t.topic === topic).length < TIPS_A_TOPIC,
       );
       return {
         facilityName,
