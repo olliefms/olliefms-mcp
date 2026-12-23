@@ -14,7 +14,7 @@ import { Api } from "./api.js";
 import type { Config } from "./config.js";
 import { Events, Subscribers } from "./events.js";
 import { FileLinks, serveLink } from "./files.js";
-import { type Caller, Identities, SuspendedError, UnauthenticatedError } from "./identity.js";
+import { type Caller, Identities, NotServedError, UnauthenticatedError } from "./identity.js";
 import { type Editions, Library } from "./library.js";
 import { failure, text } from "./results.js";
 import { buildServer, INFO } from "./server.js";
@@ -131,8 +131,9 @@ export function openSite(
     { maxRequestBodySize: MAX_REQUEST_BYTES, onerror: (error) => log(`mcp: ${error.message}`) },
   );
 
+  let missed = false;
   const authenticate = async (request: Request): Promise<AuthInfo | Response> => {
-    let suspended: SuspendedError | undefined;
+    let unserved: NotServedError | undefined;
     const auth = await requireBearerAuth({
       resourceMetadataUrl: `${config.url}${RESOURCE_METADATA}`,
       verifier: {
@@ -148,17 +149,21 @@ export function openSite(
               extra: { caller },
             };
           } catch (error) {
-            if (error instanceof SuspendedError) suspended = error;
+            if (error instanceof NotServedError) unserved = error;
             if (error instanceof UnauthenticatedError)
               throw new OAuthError(OAuthErrorCode.InvalidToken, error.message);
-            if (!suspended) log(`sign-in: ${(error as Error).message}`);
+            // Known for good after the first time: a deleted company, or a wrong OLLIE_URL.
+            if (unserved?.status === 404 && !missed)
+              log(`sign-in: OllieFMS answered 404 when asked who is calling`);
+            if (unserved?.status === 404) missed = true;
+            if (!unserved) log(`sign-in: ${(error as Error).message}`);
             throw error;
           }
         },
       },
     })(request);
     // Not a refusal of the token, which would have the program throw a good sign-in away.
-    return suspended ? new Response(suspended.message, { status: 403 }) : auth;
+    return unserved ? new Response(unserved.message, { status: unserved.status }) : auth;
   };
 
   const signIn = new SignIn(config, log);

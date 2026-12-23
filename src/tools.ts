@@ -211,6 +211,12 @@ const SOMEBODYS_WORD: Record<string, string> = {
     "This certifies on the drivers' inspection reports that the defect needs no repair, in your person's name. Only when they decided that, with their own reason as the note.",
 };
 
+/** The API says it only where a deletion is planned. */
+const aboutDeletion = ({ id }: Operation) =>
+  /^instance\.tenants\.(reopen|close)$/.test(id)
+    ? "This may also call off a planned deletion of the company's records, which the company itself may have asked for. Look at closing.deletion on the tenant first, and if there is one, ask before you go on."
+    : "";
+
 /** The API gives the history no words of its own. */
 const aboutHistory = ({ id, answerFields, queryParams }: Operation) => {
   if (id !== "events.list" || !answerFields.includes("actorName")) return "";
@@ -234,6 +240,7 @@ const describe = (operation: Operation) =>
     aboutHours(operation),
     aboutTablets(operation),
     aboutPlaces(operation),
+    aboutDeletion(operation),
     aboutHistory(operation),
     SOMEBODYS_WORD[operation.id],
   ]
@@ -460,7 +467,7 @@ export function instructions({ caller, knowledge, all }: ToolContext, skills: bo
   return [
     `OllieFMS is a trucking company's fleet management system: loads, trips, drivers, equipment, documents, billing, pay, maintenance and compliance. You act as ${caller.name}, with exactly what their account allows; what you do is recorded as theirs.${history?.answerFields.includes("clientId") && admits(caller.scopes, history) ? ` The history (events.list) says who changed a record, when and with which program; a change made through yours has the clientId ${JSON.stringify(caller.client)}.` : ""}`,
     caller.closed
-      ? "This company's OllieFMS account is closed. Almost everything is refused until it is switched back on, so say that first and don't keep trying. Nothing was deleted. An owner can still get a copy of all its records, though not through you: whoever runs their OllieFMS can say how. An administrator can still take away a person's or a program's access. me.get may say why and since when, and where to switch the account back on. Where that is null, this sign-in isn't told or it isn't set, so send them to whoever runs their OllieFMS."
+      ? "This company's OllieFMS account is closed. Almost everything is refused until it is switched back on, so say that first and don't keep trying. Nothing was deleted. An owner can still get a copy of all its records, though not through you: whoever runs their OllieFMS can say how. An administrator can still take away a person's or a program's access. me.get may say why and since when, and where to switch the account back on. If its closing.deletion has a date, tell them that before anything else: from then on the records can be deleted for good, unless the account is switched back on first. Where any of this is null, this sign-in isn't told or it isn't set, so send them to whoever runs their OllieFMS."
       : "",
     "A load is what a customer pays for. A trip is what a truck and driver do; it can carry loads, or none.",
     all

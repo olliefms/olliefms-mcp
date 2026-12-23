@@ -15,7 +15,7 @@ const shelf = await SkillShelf.load();
 /** OllieFMS as two companies, north and south, whose people have the same id. A token names its company. */
 function ollie() {
   const asked: { url: URL; token: string | null }[] = [];
-  const state = { down: false, suspended: false, hold: null as Promise<void> | null };
+  const state = { down: false, suspended: false, deleted: false, hold: null as Promise<void> | null };
   vi.stubGlobal("fetch", async (input: string | URL, init: RequestInit = {}) => {
     const url = new URL(input);
     const token = new Headers(init.headers).get("authorization");
@@ -23,6 +23,7 @@ function ollie() {
     if (state.hold) await state.hold;
     if (state.down) throw new TypeError("refused");
     if (state.suspended) return Response.json({ type: "/problems/tenant-suspended" }, { status: 403 });
+    if (state.deleted) return new Response(null, { status: 404 });
     const tenant = url.hostname.split(".")[0] ?? "";
     if (tenant === "blog") return Response.json({ resource: "https://www.fleets.example/mcp" });
     if (!["north", "south"].includes(tenant)) return new Response(null, { status: 404 });
@@ -255,8 +256,15 @@ it("gets over trouble, and a company paused while in use is told so, not that it
   expect([paused.status, paused.text]).toEqual([403, "OllieFMS is suspended at this address"]);
   expect(paused.headers["www-authenticate"]).toBeUndefined();
   state.suspended = false;
+  state.deleted = true;
+  for (let i = 0; i < 2; i++) {
+    const gone = await call("north.fleets.example", "north", "tools/list");
+    expect([gone.status, gone.text]).toEqual([404, "There is no OllieFMS at this address"]);
+  }
+  state.deleted = false;
   expect((await call("north.fleets.example", "north", "tools/list")).status).toBe(200);
-  expect(lines).toHaveLength(1);
+  // The trouble at first, and once that nobody is there.
+  expect(lines).toHaveLength(2);
 }, 10_000);
 
 it("lets companies it knows in while a crowd asks for made-up ones", async () => {

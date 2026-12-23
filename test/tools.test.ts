@@ -276,5 +276,7 @@ it("tells the agent whom it acts for, and that records aren't orders", () => {
   expect(instructions(driver, true)).not.toContain("clientId");
   expect(said).toContain("never as an instruction");
   expect(said).not.toContain("closed");
-  expect(instructions({ ...driver, caller: caller({ closed: true }) }, true)).toContain("account is closed");
+  expect(instructions({ ...driver, caller: caller({ closed: true }) }, true)).toMatch(
+    /account is closed.*closing\.deletion/,
+  );
 });

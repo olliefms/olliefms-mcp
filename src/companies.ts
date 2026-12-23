@@ -1,6 +1,6 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { type Address, addressAt, type Config } from "./config.js";
-import { SuspendedError, saysSuspended } from "./identity.js";
+import { NotServedError, saysSuspended } from "./identity.js";
 import { Editions } from "./library.js";
 import { RESOURCE_METADATA } from "./sign-in.js";
 import { openSite, type Site } from "./site.js";
@@ -57,7 +57,7 @@ export class Companies implements Site {
     const address = addressAt(this.config, req.headers.host);
     let company: Open;
     try {
-      if (!address) throw new NotHere(404, "There is no OllieFMS at this address");
+      if (!address) throw new NotHere(404, new NotServedError(404).message);
       company = this.open.get(address.url) ?? (await this.find(address));
     } catch (error) {
       if (!(error instanceof NotHere)) throw error;
@@ -140,7 +140,7 @@ export class Companies implements Site {
 
   /** Whether OllieFMS answers at this address and knows itself by it. */
   private async check({ url, internalUrl }: Address): Promise<void> {
-    const nobody = new NotHere(404, "There is no OllieFMS at this address");
+    const nobody = new NotHere(404, new NotServedError(404).message);
     let response: Response;
     let said: string;
     try {
@@ -155,7 +155,7 @@ export class Companies implements Site {
       this.warn("away", `${url}: OllieFMS can't be reached: ${(error as Error).message}`);
       throw new NotHere(503, "OllieFMS can't be reached: try again in a moment");
     }
-    if (saysSuspended(response.status, said)) throw new NotHere(403, new SuspendedError().message);
+    if (saysSuspended(response.status, said)) throw new NotHere(403, new NotServedError(403).message);
     if (response.status === 429 || response.status >= 500) {
       this.warn("trouble", `${url}: OllieFMS answered ${response.status}`);
       throw new NotHere(503, "OllieFMS can't answer: try again in a moment");
