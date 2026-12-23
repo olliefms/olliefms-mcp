@@ -269,6 +269,49 @@ describe("a day's work", () => {
       expect(said.failed, said.text).toBe(false);
     }
     expect((await use(driver, "positions_latest")).json()).toEqual({ items: [] });
+
+    // What the driver tells the next one, and what the office sees of it.
+    const change = (client: Client, operation: string, input: object) =>
+      use(client, "make_change", { operation, input });
+    const stopId = stops[0].id;
+    const low = { id, stopId, topic: "hazard", text: "Low wire over the exit" };
+    const left = await change(driver, "trips.leaveTip", low);
+    expect(left.failed, left.text).toBe(false);
+    const parking = await change(driver, "trips.leaveTip", {
+      id,
+      stopId,
+      topic: "overnight_parking",
+      answer: "ask_first",
+    });
+    expect(parking.failed, parking.text).toBe(false);
+    const photo = await change(driver, "documents.create", {
+      type: "photo",
+      links: [{ kind: "facilityTip", id: left.json().id }],
+      files: [{ name: "wire.png", base64: PNG.toString("base64") }],
+    });
+    expect(photo.failed, photo.text).toBe(false);
+    const read = async (client: Client) =>
+      (await use(client, "read_data", { operation: "trips.tips", input: { id } })).json().items[0].tips;
+    const own = await read(driver);
+    expect(own.map((t: { topic: string }) => t.topic)).toEqual(["hazard", "overnight_parking"]);
+    expect(own[0]).toMatchObject({ mine: true, status: "current", photoIds: [photo.json().id] });
+    expect(own[0]).not.toHaveProperty("votes");
+    const reported = await change(owner, "trips.voteOnTip", {
+      id,
+      stopId,
+      tipId: parking.json().id,
+      verdict: "outdated",
+    });
+    expect(reported.failed, reported.text).toBe(false);
+    const waiting = await use(owner, "read_data", {
+      operation: "facilityTips.list",
+      input: { needsReview: true, facilityId: stops[0].facility.id },
+    });
+    expect(waiting.json().items).toHaveLength(2);
+    const checked = await change(owner, "facilityTips.update", { id: left.json().id, checked: true });
+    expect(checked.failed, checked.text).toBe(false);
+    const refused = await change(driver, "facilityTips.update", { id: parking.json().id, checked: true });
+    expect(refused.failed).toBe(true);
   });
 
   it("explains a mistake so that it can be mended", async () => {

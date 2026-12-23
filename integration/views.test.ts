@@ -166,6 +166,18 @@ it("shows a trip with its stops, in each stop's own time", async () => {
     stops: (load.stops ?? []).map((s) => ({ loadStopId: s.id })),
   });
   await ollie.trips.dispatch(trip.id);
+  const tip = async (topic: string, rest: object) => {
+    const input = { facilityId: from.id, topic, ...rest };
+    const left = await owner.callTool({
+      name: "make_change",
+      arguments: { operation: "facilityTips.create", input },
+    });
+    expect(left.isError, JSON.stringify(left.content)).toBeFalsy();
+  };
+  await tip("overnight_parking", { answer: "ask_first" });
+  await tip("hazard", { text: NASTY });
+  for (let i = 0; i < 4; i++) await tip("entrance", { text: `Gate ${i}` });
+  await tip("hazard", { text: "Low wire over the exit" });
   const view = await open("show_trip", { id: trip.id }, "dark");
   await view.getByRole("heading", { name: `Trip ${trip.tripNumber}` }).waitFor();
   await view.getByText("Appointment Jan 4, 2027, 8:00 AM CST").waitFor();
@@ -175,6 +187,13 @@ it("shows a trip with its stops, in each stop's own time", async () => {
   await view.getByText("Check in at Gate C.").first().waitFor();
   await view.getByText("Shipping desk, 901-555-0100").first().waitFor();
   expect(await view.getByText("Pat Lee").count()).toBe(0);
+  const tips = view.locator("ul li");
+  await tips.getByText("Low wire over the exit").waitFor();
+  await tips.getByText("Ask first").waitFor();
+  await view.getByText(NASTY).waitFor();
+  expect(await tips.count()).toBe(5);
+  await view.getByText("2 more in OllieFMS").waitFor();
+  expect(await view.locator("img").count()).toBe(0);
   await ollie.checkCalls.create(trip.id, { status: "en_route", location: "Near Little Rock" });
   await view.getByRole("button", { name: "Refresh" }).click();
   await view.getByText("Near Little Rock").waitFor();

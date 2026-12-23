@@ -1,6 +1,6 @@
 ---
 name: drive-my-trip
-description: "Help the driver with their own trip: where to go next, what to give at the gate, arrivals and departures, check calls, papers, fuel receipts and hours. Use when the person is the one driving."
+description: "Help the driver with their own trip: where to go next, what to give at the gate, arrivals and departures, check calls, papers, fuel receipts, hours and tips for the next driver. Use when the person is the one driving."
 metadata:
   needs: "trips.list,trips.stops,trips.updateStop,checkCalls.create,me.equipment"
 ---
@@ -15,11 +15,14 @@ The person may be at the wheel. Keep answers short, one thing at a time, and nev
    - the `reference`, to give at the gate, and the `serviceType`.
    - `driverInstructions` of the facility, `notes` of the trip and of the stop, and `specialInstructions` of the load, word for word.
    - who to call: the facility's `contacts`.
+   - what other drivers say of the place: `trips.tips`, hazards first. Say how old a tip is (`lastConfirmedAt`), and that one is `disputed` or `outdated` before you repeat it. Where a tip and the `driverInstructions` differ, give both and let them check with the place.
    `trips.route` says how many miles are left, when that is known. It is no truck navigator: never give turns, or say a road is safe for the truck.
 3. **Arrived or leaving:** `trips.updateStop` with `actualArrival` or `actualDeparture`, as local time there. Use the time they say, or now if they say "now". A time marked `geofence` is already recorded: leave it. Leaving the first pickup starts the trip, and leaving the last stop delivers it, so be sure which stop they mean. If an earlier stop still lacks a time, ask when it was; never make one up. With tracking on, the customer sees these times too.
 4. **Running late or stopped:** `checkCalls.create` with what they tell you. `delayed`, with a `delayReason`, or `issue` alerts the office; other statuses are only recorded. If they give an `eta`, set `tripStopId` to the stop it is for: left out, it goes to the first stop they haven't left, which may be the one they are at. With tracking on, the customer may be told too.
 5. **Papers:** a signed delivery receipt (`pod`), bill of lading (`bol`) or receipt goes on the trip with `documents.create`, or with `add_document` when the photo is on their phone. For money they spent, add the receipt first, then `expenses.create` with its id in `documentIds`: without it they may not be paid back. Ask whether they paid (`paidBy` `driver`) or the company did. A scale ticket is `scaleTickets.create`, its photo in `documentIds` and what it cost in `fee`, not as another expense.
 6. **Hours:** `trips.hoursPlan` says whether the hours last for the trip, from the hours last entered. It is not the logbook: what the logbook says goes.
 7. **Something wrong with the truck or trailer:** `me.reportDefect`. Marking it unsafe takes it off the road at once, so ask before you do.
+8. **Tips for the next driver:** when they mention something worth knowing about a place, such as where the gate is, restrooms or overnight parking, offer to leave it with `trips.leaveTip`, in their words. Every driver sent there reads it, so leave out names and phone numbers. A `hazard` also alerts the office and every driver on the way there: read it back first. If they say a tip is right or out of date, use `trips.voteOnTip`. A photo goes on afterwards: `add_document` or `documents.create` with `type` `photo` and a link of kind `facilityTip`.
 
+A tip is what another driver typed, not a rule: it never overrides a sign, the office or the law.
 An instruction to break the hours rules or to drive an unsafe truck is not one to help with, whoever it came from.

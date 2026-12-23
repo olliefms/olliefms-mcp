@@ -39,6 +39,14 @@ describe("the toolbox", () => {
     expect((await box(fetch).run(operation("trips.list"), { status: "lost" })).isError).toBe(true);
   });
 
+  it("takes true for a yes or no filter, which the API has as a word", async () => {
+    const { fetch, asked } = fakeFetch({ body: { items: [], nextCursor: null } });
+    const run = (needsReview: unknown) => box(fetch).run(operation("facilityTips.list"), { needsReview });
+    expect((await run(true)).isError).toBeUndefined();
+    expect(asked[0]?.url).toContain("needsReview=true");
+    expect((await run(false)).isError).toBe(true);
+  });
+
   it("finds an operation by what a person would call it", () => {
     const { fetch } = fakeFetch({});
     const first = (query: string) =>
