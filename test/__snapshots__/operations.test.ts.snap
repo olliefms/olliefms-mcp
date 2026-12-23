@@ -10,6 +10,7 @@ exports[`the catalog > keeps passwords and secrets out of conversations unless t
   "idp.clients.rotateSecret",
   "idp.users.issueLink",
   "idp.users.setPassword",
+  "instance.tenants.inviteOwner",
   "me.changes",
   "me.reportHealth",
   "modules.settings.put",

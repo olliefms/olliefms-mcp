@@ -19,6 +19,9 @@ interface Ticket {
 const LIFE_MS = 15 * 60_000;
 const PER_OWNER = 200;
 const TOTAL = 20_000;
+// Each is held in memory while it is passed on.
+const UPLOADS_MAX = 8;
+let uploads = 0;
 
 /**
  * Links for files too big, or of a kind, to go through a conversation. A link holds nothing but a random name:
@@ -26,10 +29,14 @@ const TOTAL = 20_000;
  */
 export class FileLinks {
   private readonly tickets = new Map<string, Ticket>();
+  /** Uploads running now. */
+  uploads = 0;
 
   constructor(
     private readonly baseUrl: string,
     private readonly now: () => number = Date.now,
+    /** Less than all there is room for where companies share it, so that one can't take it from the others. */
+    readonly uploadsMax = UPLOADS_MAX,
   ) {}
 
   make(caller: Caller, operation: Operation, input: Record<string, unknown>): { url: string; until: string } {
@@ -97,10 +104,6 @@ function say(request: Request, status: number, title: string, detail: string, ex
   return Response.json({ message: `${title}. ${detail}`, ...extra }, { status, headers: PAGE_HEADERS });
 }
 
-// Each is held in memory while it is passed on.
-const UPLOADS_MAX = 8;
-let uploads = 0;
-
 /** Answers a link: a download, or the page and the form that take an upload. */
 export async function serveLink(
   request: Request,
@@ -159,14 +162,16 @@ accept="application/pdf,image/jpeg,image/png,image/heic,image/webp,image/tiff" a
       );
     if (ticket.uploading)
       return say(request, 409, "An upload is running", "Wait for the first one to finish.");
-    if (uploads >= UPLOADS_MAX)
+    if (uploads >= UPLOADS_MAX || links.uploads >= links.uploadsMax)
       return say(request, 503, "Too many uploads at once", "Try again in a minute.");
     uploads += 1;
+    links.uploads += 1;
     ticket.uploading = true;
     try {
       return await takeUpload(request, id, ticket, links, api);
     } finally {
       uploads -= 1;
+      links.uploads -= 1;
       ticket.uploading = false;
     }
   } catch (error) {

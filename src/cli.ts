@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { ConfigError, readConfig } from "./config.js";
+import { ConfigError, readConfig, servesMany } from "./config.js";
 import { startHttp } from "./http.js";
 import { VERSION } from "./server.js";
 import { SkillShelf } from "./skills.js";
@@ -35,6 +35,7 @@ async function main(command: string | undefined): Promise<void> {
     process.once("SIGINT", stop);
     return;
   }
+  if (servesMany(config)) throw new ConfigError(`${command} needs one company's address in OLLIE_URL`);
   const clientId = process.env.OLLIE_CLIENT_ID;
   if (!clientId) throw new ConfigError(`${command} needs OLLIE_CLIENT_ID`);
   if (command === "login") return login(config.url, clientId, (line) => console.error(line));

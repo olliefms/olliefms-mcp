@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { Catalog, type OpenApi } from "./operations.js";
 
 /** What this server knows of the OllieFMS it stands beside: its operations, and its own guide to them. */
@@ -22,6 +23,24 @@ export function chapters(text: string): Map<string, string> {
 }
 
 /**
+ * What was made of a server's documents, kept once for all the companies whose server gives the very same ones. The
+ * documents are public and name no company; everything else is kept for each company by itself.
+ */
+export class Editions {
+  private readonly held = new Map<string, WeakRef<Knowledge>>();
+
+  of(documents: string[], make: () => Knowledge): Knowledge {
+    const key = createHash("sha256").update(JSON.stringify(documents)).digest("base64url");
+    const known = this.held.get(key)?.deref();
+    if (known) return known;
+    for (const [k, ref] of this.held) if (!ref.deref()) this.held.delete(k);
+    const made = make();
+    this.held.set(key, new WeakRef(made));
+    return made;
+  }
+}
+
+/**
  * Read from the running server, so what an agent is offered always matches it: an operation added by an upgrade
  * is there without a new release of this one.
  */
@@ -35,6 +54,7 @@ export class Library {
     private readonly options: { credentials: boolean },
     private readonly fetch: typeof globalThis.fetch = (...args) => globalThis.fetch(...args),
     private readonly now: () => number = Date.now,
+    private readonly editions = new Editions(),
   ) {}
 
   /** What is known now. Reads it again in the background when it is getting old. */
@@ -54,17 +74,17 @@ export class Library {
     const get = async (path: string) => {
       const response = await this.fetch(this.baseUrl + path, { signal: AbortSignal.timeout(30_000) });
       if (!response.ok) throw new Error(`OllieFMS answered ${response.status} for ${path}`);
-      return response;
+      return response.text();
     };
-    const [doc, guide] = await Promise.all([
-      get("/openapi.json").then((r) => r.json() as Promise<OpenApi & { info?: { version?: string } }>),
-      get("/llms.txt").then((r) => r.text()),
-    ]);
-    this.held = {
-      catalog: new Catalog(doc, this.options),
-      version: doc.info?.version ?? "unknown",
-      guide: chapters(guide),
-    };
+    const [api, guide] = await Promise.all([get("/openapi.json"), get("/llms.txt")]);
+    this.held = this.editions.of([api, guide], () => {
+      const doc = JSON.parse(api) as OpenApi & { info?: { version?: string } };
+      return {
+        catalog: new Catalog(doc, this.options),
+        version: doc.info?.version ?? "unknown",
+        guide: chapters(guide),
+      };
+    });
     this.until = this.now() + FRESH_MS;
     return this.held;
   }
