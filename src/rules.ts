@@ -85,12 +85,17 @@ const givesSecret = (operation: Operation) =>
   (operation.answerFields.some((name) => /^(secret|clientSecret|password)$/.test(name)) ||
     /holds a secret|response is a secret|shown in this response only/i.test(operation.description));
 
+/** The whole company in a file. A link to it would let whoever holds it take everything, and reading is often let through unasked. */
+const WHOLE_COMPANY = new Set(["export.records", "export.files"]);
+
 /** Why an operation is not offered at all, or null when it is. */
 export function forbiddenHere(operation: Operation, options: { credentials: boolean }): string | null {
   const { id } = operation;
   if (id.startsWith("push.")) return "It is for a browser's own push notifications.";
   // The server refuses it from anyone else, whatever they may do.
   if (/^For a truck device\./.test(operation.description)) return "It is for the tablet in a truck.";
+  if (WHOLE_COMPANY.has(id))
+    return "It is everything the company has on record, which should not pass through an agent. An owner downloads it themselves, signed in to OllieFMS.";
   if (id === "system.actions") return "It describes this API to programs.";
   // A person can be made without a password, and sent a link to choose one from the app.
   if (id === "idp.users.create" && !options.credentials) {

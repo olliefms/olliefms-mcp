@@ -66,6 +66,17 @@ describe("calling an operation", () => {
     );
   });
 
+  it("has an agent stop asking a closed company", async () => {
+    const { fetch, asked } = fakeFetch({
+      status: 403,
+      body: { type: "https://olliefms.org/problems/company-closed", detail: "This account is closed." },
+    });
+    await expect(new Api("http://ollie", fetch).call(operation("loads.list"), {}, token)).rejects.toThrow(
+      "(403 company-closed): This account is closed.\nTell the person, and don't try again",
+    );
+    expect(asked).toHaveLength(1);
+  });
+
   it("renews a refused token once", async () => {
     const { fetch, asked } = fakeFetch({ status: 401, body: {} }, { body: { items: [] } });
     let now = "old";

@@ -273,6 +273,10 @@ All are environment variables. An unknown `OLLIE_MCP_` name stops it from starti
   knows which new ones to keep from agents. The first OllieFMS with pairing codes for tablets is one such. If your proxy still sends
   `/.well-known/oauth-protected-resource/mcp` here, take that out, or nobody can sign in.
 - **Several tenants.** One copy can serve them all: see [Many companies](#many-companies).
+- **A closed company.** When the hosting operator closes a company's account, its people can still connect an agent. The
+  agent is told that the account is closed and that it shouldn't keep trying, and nearly everything it asks for is refused.
+- **Downloading all records.** The export of a whole company is kept from agents, whatever `OLLIE_MCP_CREDENTIAL_TOOLS`
+  says: a link to it would give everything away at once. An owner downloads it from OllieFMS.
 - **Its log** has problems only: no tokens, links or records.
 
 ## On one computer

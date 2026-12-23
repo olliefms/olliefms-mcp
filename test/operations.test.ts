@@ -58,6 +58,9 @@ describe("the catalog", () => {
     // The server takes these from a tablet only.
     for (const id of ["me.changes", "me.reportHealth"])
       expect(withCredentials.withheld.get(id), id).toContain("tablet");
+    // Everything the company has, in one link.
+    for (const id of ["export.records", "export.files"])
+      expect(withCredentials.withheld.get(id), id).toContain("An owner downloads it");
     expect(operation("idp.users.create").input.properties).not.toHaveProperty("password");
     // One nobody has listed yet, from a newer server.
     const code = withCredentials.operations.get("devices.createPairingCode") as Operation;

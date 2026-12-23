@@ -8,6 +8,8 @@ export interface Caller {
   kind: "user" | "service";
   /** Without the server's prefix. */
   scopes: ReadonlySet<string>;
+  /** The company's account is closed: only signing in and taking its records out still work. */
+  closed: boolean;
   /** The connected program, as the authorization server knows it. */
   client: string;
   /** Epoch milliseconds. */
@@ -34,6 +36,8 @@ type Me = {
   scopes: string[];
   scopePrefix: string;
   expiresAt?: string | number | null;
+  /** From server f07a1b4 on. */
+  company?: { status: string };
 };
 
 /** What a JWT says of itself. Only ever read after the server accepted the token. */
@@ -103,6 +107,7 @@ export class Identities {
       id: me.id,
       name: me.displayName,
       kind: me.kind,
+      closed: me.company?.status === "closed",
       scopes: new Set(
         me.scopes.map((s) => (s.startsWith(me.scopePrefix) ? s.slice(me.scopePrefix.length) : s)),
       ),
