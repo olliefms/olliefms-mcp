@@ -157,7 +157,7 @@ const aboutMiles = ({ input, answerFields, risk }: Operation) => {
     (name) => input.properties?.[name] && answerFields.includes(`${name}Source`),
   );
   return kept.length
-    ? `Leave ${kept.join(" and ")} out unless the person gives the number: one that is sent counts as entered by a person and no longer follows the stops. null goes back to the calculated one.`
+    ? `Leave ${kept.join(" and ")} out unless the person gives the number: one that is sent counts as entered by a person and no longer follows the stops. null goes back to the calculated one, or leaves it empty where the server only suggests miles.`
     : "";
 };
 
