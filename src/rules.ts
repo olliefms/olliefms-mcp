@@ -21,6 +21,11 @@ const LASTING_IDS = new Set([
   "tracking.linkUpdate",
   "tracking.update",
   "tracking.webhookUpdate",
+  // A tablet's way in, and what every tablet, or a truck's, may see and send.
+  "devices.createPairingCode",
+  "devices.enrol",
+  "settings.truckTablets.update",
+  "trucks.updateTabletSettings",
   "webhooks.retryDelivery",
   "webhooks.update",
   "instance.tenants.create",
@@ -49,6 +54,8 @@ export function riskOf(id: string, method: string): Risk {
 // A tenant's own keys and passwords. What an agent reads or writes stays in its conversation, and often on
 // somebody else's computer, so a secret does not belong there.
 const SECRET_IDS = new Set([
+  // The code is as good as the tablet's secret, to whoever types it in first.
+  "devices.createPairingCode",
   "devices.enrol",
   "devices.rotateSecret",
   "idp.clients.create",
@@ -63,9 +70,11 @@ const SECRET_IDS = new Set([
 ]);
 const takesSecret = (input: Schema) =>
   Object.keys(input.properties ?? {}).some((name) => /^(password|secret|clientSecret)$/.test(name));
+// A newer server may hand out a kind of secret not listed above. Its own words say so.
 const givesSecret = (operation: Operation) =>
   operation.risk !== "read" &&
-  operation.answerFields.some((name) => /^(secret|clientSecret|password)$/.test(name));
+  (operation.answerFields.some((name) => /^(secret|clientSecret|password)$/.test(name)) ||
+    /holds a secret|shown in this response only/i.test(operation.description));
 
 /** Why an operation is not offered at all, or null when it is. */
 export function forbiddenHere(operation: Operation, options: { credentials: boolean }): string | null {

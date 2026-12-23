@@ -333,6 +333,25 @@ describe("a day's work", () => {
     expect(sneaky.text).toBe("Nothing was done: loads.delete is run with make_lasting_change.");
   });
 
+  it("sets what a truck's tablet may do, but hands out no code to pair one", async () => {
+    const { items } = (await use(owner, "read_data", { operation: "trucks.list", input: { q: run } })).json();
+    const { id } = items[0];
+    const set = (tool: string, photos: boolean | null) =>
+      use(owner, tool, { operation: "trucks.updateTabletSettings", input: { id, photos } });
+    expect((await set("make_change", true)).failed).toBe(true);
+    const on = await set("make_lasting_change", true);
+    expect(on.failed, on.text).toBe(false);
+    const own = await use(owner, "read_data", { operation: "trucks.getTabletSettings", input: { id } });
+    expect(own.text).toContain('"photos":true');
+    await set("make_lasting_change", null);
+    const code = await use(owner, "make_lasting_change", {
+      operation: "devices.createPairingCode",
+      input: { truckId: id, name: "Cab" },
+    });
+    expect(code.failed).toBe(true);
+    expect(code.text).toContain("not available here");
+  });
+
   it("does a repeated call once", async () => {
     const input = { name: `Once ${run}`, idempotencyKey: `once-${run}` };
     const [a, b] = [

@@ -43,6 +43,8 @@ program comes from, such as claude.ai. Allow it only if you started this yoursel
 - "Tell me when a truck is running late." Your program has to support MCP events. It
   hears what other people did and what you did in the app, but not its own changes, unless it asks for them. If you
   have two agents that both follow and change the same records, they hear each other: tell them who does what.
+- "Let our trucks' tablets send photos, except truck 12." It asks before it changes what tablets may do. It never
+  sees the code that pairs a tablet.
 - "What did you change today?" The history says which program made each change, if
   your account may read it.
 
@@ -52,7 +54,7 @@ gives you a link for a file.
 ## What it can do
 
 What you can do in OllieFMS. If it says you may not do something, your account can't either: an administrator can
-change that. Passwords, secrets and mail server settings are kept out of conversations, so those stay in the app.
+change that. Passwords, secrets, codes for pairing a truck's tablet and mail server settings are kept out of conversations, so those stay in the app.
 
 Its tools come in three kinds, so your program can treat them differently:
 

@@ -2,6 +2,7 @@
 
 exports[`the catalog > keeps passwords and secrets out of conversations unless told otherwise 1`] = `
 [
+  "devices.createPairingCode",
   "devices.enrol",
   "devices.rotateSecret",
   "email.smtpSet",
@@ -168,6 +169,7 @@ exports[`the catalog > knows which operations are lasting 1`] = `
   "compliance.certificates.send",
   "compliance.schedule.remove",
   "customers.createStatement",
+  "devices.cancelPairingCode",
   "devices.revoke",
   "documents.archive",
   "drivers.delete",
@@ -212,6 +214,7 @@ exports[`the catalog > knows which operations are lasting 1`] = `
   "principals.disable",
   "principals.enable",
   "scaleTickets.void",
+  "settings.truckTablets.update",
   "settlements.approve",
   "settlements.delete",
   "settlements.pay",
@@ -231,6 +234,7 @@ exports[`the catalog > knows which operations are lasting 1`] = `
   "trips.correctPay",
   "trips.delete",
   "trucks.delete",
+  "trucks.updateTabletSettings",
   "users.deleteCredential",
   "webhooks.adminDisable",
   "webhooks.delete",
