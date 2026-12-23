@@ -98,8 +98,8 @@ export async function browse(url: string, username: string, password: string): P
   throw new Error("Sign-in went round in circles");
 }
 
-export async function signIn(username: string, password: string): Promise<string> {
-  const web = { server: PUBLIC, clientId: "agent" };
+export async function signIn(username: string, password: string, clientId = "agent"): Promise<string> {
+  const web = { server: PUBLIC, clientId };
   const asked = await createAuthorizationRequest({ ...web, redirectUri: REDIRECT });
   const callbackUrl = await browse(asked.url, username, password);
   return (await completeAuthorization({ ...web, request: asked, callbackUrl })).access_token;

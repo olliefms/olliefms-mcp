@@ -15,7 +15,7 @@ const POLL_MS = 10_000;
 const WEBHOOK_LIFE_MS = 5 * 60_000;
 const PAGES = 5;
 
-type EventRow = {
+export type EventRow = {
   id: number;
   occurredAt: string;
   type: string;
@@ -23,6 +23,8 @@ type EventRow = {
   entityId: string;
   actorId: string | null;
   onBehalfOfUserId: string | null;
+  /** The program that acted. Null when there was none; missing from a server older than this field. */
+  clientId?: string | null;
   severity: string;
   payload: Record<string, unknown>;
 };
@@ -44,6 +46,39 @@ export const keyOf = (caller: Caller) =>
   createHash("sha256")
     .update(JSON.stringify([caller.id, caller.client, [...caller.scopes].sort()]))
     .digest("base64url");
+
+/** Whose change it was, to the one who hears of it. */
+export function whose(event: EventRow, caller: Caller) {
+  const byYou = event.actorId === caller.id || event.onBehalfOfUserId === caller.id;
+  return {
+    byYou,
+    byThisProgram: byYou && !event.clientId ? null : byYou && event.clientId === caller.client,
+    // Where the program isn't known it may have been this one, which must not set itself off.
+    own: byYou && (!event.clientId || event.clientId === caller.client),
+  };
+}
+
+/** The newest event a person may see, 0 when there is none, or null when the list doesn't soon tell. */
+export async function newestId(
+  read: (query: Record<string, unknown>) => Promise<Page<{ id: number }>>,
+): Promise<number | null> {
+  let cursor: string | undefined;
+  for (let page = 0; page < PAGES; page++) {
+    const { items, nextCursor } = await read({
+      order: "newest",
+      limit: page ? 200 : 2,
+      ...(cursor ? { cursor } : {}),
+    });
+    const [first, second] = items;
+    // A server put back to an older version takes no notice of the order, and its first event is its oldest.
+    if (first && second && first.id < second.id) return null;
+    // What this person may not see is left out, so a page can be empty with more behind it.
+    if (first) return first.id;
+    if (!nextCursor) return 0;
+    cursor = nextCursor;
+  }
+  return null;
+}
 
 /** The newest sign-in of each subscriber. A subscription outlives the request that made it, and one token. */
 export class Subscribers {
@@ -82,7 +117,9 @@ const recordInput = z.object({
   includeOwn: z
     .boolean()
     .optional()
-    .describe("Also what you or your person did. Off unless asked for, so an agent doesn't set itself off"),
+    .describe(
+      "Also what this program did for your person, or may have. Off unless asked for, so an agent doesn't set itself off. What your person's other programs did comes either way: look at byYou before answering a change with a change, or two agents of one person can keep each other busy",
+    ),
 });
 const notificationInput = z.object({
   types: z
@@ -212,7 +249,17 @@ export class Events {
         kind: z.string(),
         recordId: z.string(),
         severity: z.string(),
-        byYou: z.boolean(),
+        byYou: z.boolean().describe("By you or your person, in whatever program"),
+        byThisProgram: z
+          .boolean()
+          .nullable()
+          .describe(
+            "By your person through this program: most likely you. Null when not known: it may be you",
+          ),
+        program: z
+          .string()
+          .nullable()
+          .describe("The id of the program it was done with, a web address for some. Null when not known"),
         details: z.record(z.string(), z.unknown()),
       }),
       check: async (ctx, { kinds, recordId, types, includeOwn }, cursor) => {
@@ -236,14 +283,13 @@ export class Events {
           ctx.signal,
         );
         const last = page.items.at(-1);
-        const byYou = (e: EventRow) => e.actorId === caller.id || e.onBehalfOfUserId === caller.id;
         return {
           events: page.items
             .filter(
               (e) =>
                 (!kinds || kinds.includes(e.entityKind)) &&
                 (!types || types.includes(e.type)) &&
-                (includeOwn || !byYou(e)),
+                (includeOwn || !whose(e, caller).own),
             )
             .map((e) => ({
               eventId: `event-${e.id}`,
@@ -253,7 +299,9 @@ export class Events {
                 kind: e.entityKind,
                 recordId: e.entityId,
                 severity: e.severity,
-                byYou: byYou(e),
+                byYou: whose(e, caller).byYou,
+                byThisProgram: whose(e, caller).byThisProgram,
+                program: e.clientId ?? null,
                 details: e.payload,
               },
             })),
@@ -284,8 +332,21 @@ export class Events {
     }
   }
 
-  /** The newest event's id. Only the stream tells it, in the first thing it says. */
+  /** The id of the newest event, to follow from. */
   private async head(caller: Caller, signal: AbortSignal): Promise<number> {
+    const { catalog } = await this.options.library.open();
+    if (catalog.operations.get("events.list")?.queryParams.includes("order")) {
+      const id = await newestId((query) => this.read<EventRow>(caller, "events.list", query, signal));
+      if (id !== null) return id;
+    }
+    return this.streamHead(caller, signal);
+  }
+
+  /**
+   * The same from the stream, in the first thing it says: for a server whose list is oldest first only, and for a
+   * person who may see none of the latest. A person may have only a few streams open, so it isn't the first choice.
+   */
+  private async streamHead(caller: Caller, signal: AbortSignal): Promise<number> {
     const done = new AbortController();
     const response = await fetch(`${this.options.api.baseUrl}/v1/events/stream`, {
       headers: { authorization: `Bearer ${await caller.token.get()}`, accept: "text/event-stream" },

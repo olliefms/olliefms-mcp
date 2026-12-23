@@ -150,7 +150,11 @@ All are environment variables. An unknown `OLLIE_MCP_` name stops it from starti
 
 - **Access follows the account.** A changed role or a disabled account counts at once for every call. A signed-in
   program loses access when its token ends, 15 minutes by default.
-- **It is recorded as the person.** The server's history shows the person, not which program they used.
+- **It is recorded as the person, with the program's id.** From server pull request 138 (23 December 2026) on, the
+  history (`GET /v1/events`) gives a change's program as `clientId`. The server's
+  [guide to agents](https://github.com/olliefms/olliefms-server/blob/main/docs/operations/agents.md#what-an-agent-changed)
+  shows how to list what programs changed. With an older server, an agent that follows changes hears nothing its own
+  person did, in the app or elsewhere.
 - **Run one copy.** Upload links and event subscriptions are kept in memory. A restart ends open links; programs
   renew their subscriptions and carry on from where they were.
 - **Events and links use the person's last token.** When it ends, events wait, and nothing is lost, until the

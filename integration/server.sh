@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Starts an olliefms-server from source for the integration tests, on port 3001 behind the proxy the tests run
-# on port 3000, with an owner to sign in as and an agent registered.
+# on port 3000, with an owner to sign in as, and an agent and an app registered.
 #   SERVER_DIR    a checkout of olliefms-server with its packages installed
 #   DATABASE_URL  an empty Postgres database with pgvector
 set -euo pipefail
@@ -16,6 +16,13 @@ cat > "$work/clients.json" <<'J'
       "name": "Test agent",
       "authMethod": "none",
       "redirectUris": ["http://localhost:8765/callback", "http://127.0.0.1:8765/callback"],
+      "firstParty": true
+    },
+    {
+      "clientId": "app",
+      "name": "Test app",
+      "authMethod": "none",
+      "redirectUris": ["http://localhost:8765/callback"],
       "firstParty": true
     }
   ]
