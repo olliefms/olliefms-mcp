@@ -272,6 +272,67 @@ it("shows where the truck of a trip under way is, and that it can't make the nex
   // Some 880 miles in a straight line at 75 mph, with five hours to do it in.
   expect(facts.minutesLate).toBeGreaterThan(300);
   expect(facts.minutesLate).toBeLessThan(600);
+  const view = await open("show_trip", { id: trip.id });
+  await view.getByText(/near Memphis, TN, /).waitFor();
+  const stops = view.locator("ol > li");
+  await stops
+    .nth(1)
+    .getByText(/^1,\d\d\d miles left$/)
+    .waitFor();
+  await stops
+    .nth(1)
+    .getByText(/^Estimated .* M[SD]T$/)
+    .waitFor();
+  await stops
+    .nth(1)
+    .getByText(/^\d+ hr late$/)
+    .waitFor();
+  await stops.nth(1).getByText("if the driver is rested").waitFor();
+  expect(
+    await stops
+      .nth(0)
+      .getByText(/miles left|Estimated/)
+      .count(),
+  ).toBe(0);
+  await picture("road");
+  // The driver's own word takes its place.
+  await ollie.checkCalls.create(trip.id, { status: "en_route", eta: inHours(30) });
+  await view.getByRole("button", { name: "Refresh" }).click();
+  await stops
+    .nth(1)
+    .getByText(/^Expected /)
+    .waitFor();
+  expect(
+    await stops
+      .nth(1)
+      .getByText(/Estimated|if the driver/)
+      .count(),
+  ).toBe(0);
+  await stops.nth(1).getByText("25 hr late").waitFor();
+});
+
+it("takes a document from the person and files it", async () => {
+  const input = { type: "bol", links: [{ kind: "load", id: loadId }] };
+  const view = await open("add_document", { input });
+  await view.getByText(`For load ${loadNumber}`).waitFor();
+  await view.getByRole("button", { name: "Upload", exact: true }).click();
+  await view.getByText("Choose a file first.").waitFor();
+  await picture("document");
+  const files = view.locator("input[type=file]");
+  await files.setInputFiles({ name: "scan.pdf", mimeType: "application/pdf", buffer: Buffer.alloc(0) });
+  await view.getByRole("button", { name: "Upload", exact: true }).click();
+  await view.getByText("scan.pdf is empty. Nothing was added.").waitFor();
+  await files.setInputFiles({ name: "notes.txt", mimeType: "text/plain", buffer: Buffer.from("hello") });
+  await view.getByRole("button", { name: "Upload", exact: true }).click();
+  await view.getByText(/unsupported-media-type/).waitFor();
+  await files.setInputFiles({
+    name: "bol.png",
+    mimeType: "image/png",
+    buffer: Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+      "base64",
+    ),
+  });
   await view.getByRole("button", { name: "Upload", exact: true }).click();
   await view.getByText("Added to OllieFMS.").waitFor();
   const { items } = await ollie.documents.list({ loadId } as never);
