@@ -28,6 +28,10 @@ export interface Operation {
   /** Any one of these admits a caller. Empty: signing in is enough. */
   scopes: string[];
   risk: Risk;
+  /** The feature it belongs to, if it is of one that a company can switch off. */
+  feature: string | null;
+  /** Still answered while that feature is off: it reads, or takes something back. */
+  answersWhileOff: boolean;
   /** Every input under one roof: the path's, the query's and the body's. */
   input: Schema;
   pathParams: string[];
@@ -63,6 +67,8 @@ type RawOperation = {
   requestBody?: { required?: boolean; content: Media };
   responses?: Record<string, { description?: string; content?: Media }>;
   "x-required-scopes"?: string[];
+  "x-feature"?: string;
+  "x-taken-while-off"?: boolean;
 };
 export type OpenApi = {
   paths: Record<string, Record<string, unknown>>;
@@ -160,6 +166,9 @@ function answerOf(
   };
 }
 
+/** Taken while off only when signed before the switch, on a phone with no signal. An agent has nothing of the kind. */
+const SIGNED_BEFORE = new Set(["me.submitInspection", "me.reviewInspection"]);
+
 const firstSentence = (text: string) => text.split(/(?<=\.)\s/)[0] ?? "";
 
 function compile(
@@ -229,6 +238,8 @@ function compile(
     description,
     scopes: (raw["x-required-scopes"] ?? []).map((s) => (s.startsWith(prefix) ? s.slice(prefix.length) : s)),
     risk: riskOf(id, method),
+    feature: raw["x-feature"] ?? null,
+    answersWhileOff: method === "get" || (raw["x-taken-while-off"] === true && !SIGNED_BEFORE.has(id)),
     input: {
       type: "object",
       properties,
@@ -283,6 +294,10 @@ export class Catalog {
     this.withheld = withheld;
   }
 }
+
+/** Whether the company has switched off the feature an operation belongs to. */
+export const isOff = (on: ReadonlySet<string> | null, { feature }: Pick<Operation, "feature">): boolean =>
+  feature !== null && on !== null && !on.has(feature);
 
 /** Whether these scopes (without their prefix) admit a caller. A scope also satisfies its own `:self` form. */
 export function admits(held: ReadonlySet<string>, operation: Pick<Operation, "scopes">): boolean {

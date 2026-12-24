@@ -685,6 +685,39 @@ describe("events", () => {
   });
 });
 
+it("leaves alone what the company has switched off", async () => {
+  const said = await use(owner, "make_lasting_change", {
+    operation: "settings.features.update",
+    input: { ifta: false },
+  });
+  expect(said.failed, said.text).toBe(false);
+  // A token of its own, as what is known of a caller is kept for half a minute.
+  const later = await connect(await signIn("owner", "mcp-integration-owner"));
+  try {
+    expect(later.getInstructions()).toContain("switched off: ifta.");
+    const [skills] = (await later.listTools()).tools.filter((tool) => tool.name === "get_skill");
+    expect(skills?.description).not.toContain("ifta-quarter");
+    expect((await use(later, "find_operations", { query: "ifta rates" })).text).toContain(
+      "ifta.rates.list (read_data) [switched off by the company]",
+    );
+    const add = { operation: "ifta.recomputeDistance", input: { from: "2026-07-01", to: "2026-07-02" } };
+    for (const agent of [later, owner])
+      expect((await use(agent, "make_change", add)).text).toMatch(/403 feature-off.*for everyone/s);
+    const read = await use(later, "read_data", {
+      operation: "ifta.rates.list",
+      input: { quarter: "2026-Q3" },
+    });
+    expect(read.failed, read.text).toBe(false);
+  } finally {
+    const back = { operation: "settings.features.update", input: { ifta: true } };
+    expect((await use(later, "make_lasting_change", back)).failed).toBe(false);
+    // It counts at once, also for one that was told it is off.
+    const again = { operation: "ifta.recomputeDistance", input: { from: "2026-07-01", to: "2026-07-02" } };
+    expect((await use(later, "make_change", again)).text).not.toContain("feature-off");
+    await later.close();
+  }
+});
+
 it("ran without a complaint in the log", () => {
   expect(world.problems).toEqual([]);
 });

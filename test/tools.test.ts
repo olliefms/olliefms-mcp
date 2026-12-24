@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { Api } from "../src/api.js";
+import type { Operation } from "../src/operations.js";
 import { jsonResult, pick } from "../src/results.js";
+import { SkillShelf } from "../src/skills.js";
 import { type FileAccess, instructions, nearest, Toolbox } from "../src/tools.js";
 import { caller, catalog, fakeFetch, knowledge, operation } from "./fixtures.js";
 
@@ -280,4 +282,62 @@ it("tells the agent whom it acts for, and that records aren't orders", () => {
   expect(instructions({ ...driver, caller: caller({ closed: true }) }, true)).toMatch(
     /account is closed.*closing\.deletion/,
   );
+});
+
+describe("a company that has switched features off", () => {
+  const everything = new Set([...catalog.operations.values()].flatMap((o) => o.feature ?? []));
+  const without = (...off: string[]) => {
+    const { fetch } = fakeFetch({});
+    const features = new Set([...everything].filter((f) => !off.includes(f)));
+    return { api: new Api("", fetch), caller: caller({ features }), knowledge, files, all: false };
+  };
+
+  it("has nothing added there, but lets it be read and taken back", () => {
+    const box = new Toolbox(without("invoicing", "inspections"));
+    for (const id of ["invoices.create", "invoices.send", "me.submitInspection", "me.reviewInspection"])
+      expect(box.operations.has(id), id).toBe(false);
+    for (const id of ["invoices.get", "invoices.void", "me.inspections", "expenses.create", "loads.create"])
+      expect(box.operations.has(id), id).toBe(true);
+    // Asked for by name, it is OllieFMS that says no, or yes where it is on again since.
+    expect(box.explainOperation(box.find("invoices.create") as Operation)).toMatch(
+      /switched off invoicing, for everyone\. OllieFMS refuses this until/,
+    );
+    expect(box.explainOperation(operation("invoices.get"))).toContain("has switched off invoicing");
+    expect(box.explainOperation(operation("expenses.create"))).not.toContain("switched off");
+  });
+
+  it("keeps the skills that still have a use", async () => {
+    const shelf = await SkillShelf.load();
+    const names = (...off: string[]) => shelf.for(new Toolbox(without(...off)).operations).map((s) => s.name);
+    expect(names("ifta")).not.toContain("ifta-quarter");
+    expect(names()).toContain("ifta-quarter");
+    expect(names("invoicing")).toContain("close-out-and-invoice");
+  });
+
+  it("says that an account isn't allowed rather than that it is off, where both hold", () => {
+    const context = without("invoicing");
+    const box = new Toolbox({ ...context, caller: { ...context.caller, scopes: new Set() } });
+    expect(box.find("invoices.create")).toContain("may not use invoices.create");
+  });
+
+  it("finds what is in use first", () => {
+    const found = new Toolbox(without("driver_pay")).search("pay list");
+    const off = found.map((o) => o.feature === "driver_pay");
+    expect(off).toContain(true);
+    expect(off.indexOf(true)).toBeGreaterThan(off.lastIndexOf(false));
+  });
+
+  it("tells the agent once, by names a person would use", () => {
+    expect(instructions(without("ifta", "hours_of_service"), true)).toContain(
+      "The company has switched off: hours of service, ifta. Don't offer",
+    );
+    expect(instructions(without(), true)).not.toContain("switched off");
+    const { fetch } = fakeFetch({});
+    const older = { api: new Api("", fetch), caller: caller(), knowledge, files, all: false };
+    expect(instructions(older, true)).not.toContain("switched off");
+  });
+
+  it("asks before it changes the switches", () => {
+    expect(operation("settings.features.update").risk).toBe("lasting");
+  });
 });

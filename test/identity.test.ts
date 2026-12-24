@@ -73,3 +73,11 @@ it("ends a file link with the token behind it", () => {
   now = 60_000;
   expect(links.find(id)).toBeNull();
 });
+
+it("knows what the company has on, and that an older server switches nothing off", async () => {
+  const of = async (more: object) =>
+    (await new Identities("http://ollie", fakeFetch({ body: { ...me, ...more } }).fetch).of("t")).features;
+  expect(await of({ features: ["invoicing"] })).toEqual(new Set(["invoicing"]));
+  expect(await of({ features: [] })).toEqual(new Set());
+  expect(await of({})).toBeNull();
+});

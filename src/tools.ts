@@ -9,7 +9,7 @@ import * as z from "zod/v4";
 import { type Answer, type Api, NoAnswerError, RefusedError, sniff, type Upload } from "./api.js";
 import type { Caller } from "./identity.js";
 import type { Knowledge } from "./library.js";
-import { admits, EXTRA, type Operation, type Risk, type Schema } from "./operations.js";
+import { admits, EXTRA, isOff, type Operation, type Risk, type Schema } from "./operations.js";
 import { failure, jsonResult, MAX_CHARS, type ToolResult, text } from "./results.js";
 
 /** Everyday operations, each a tool of its own. The rest are one step away, by name. */
@@ -218,6 +218,8 @@ const SOMEBODYS_WORD: Record<string, string> = {
     "Only when an owner has seen this very trial run's report (v2Import.getReport, or the file olliefms-v2-export wrote), made its choices, payFrom above all, and said yes to the import. It fills or replaces the company's records and can't be undone.",
   "maintenance.complete":
     "Where the record names defects, this certifies on the drivers' inspection reports that they were repaired, in your person's name. Only when they say that the work was done.",
+  "settings.features.update":
+    "Only the features the person named, and only when they said so. Before one goes off, read settings.features.get and tell them what is unfinished in it, as nobody is reminded of that any more, and what else needs it (neededBy): that has to go off in the same call, so name it too once they agree to it. Nothing is deleted, and it can be switched on again.",
   "maintenance.defects.close":
     "This certifies on the drivers' inspection reports that the defect needs no repair, in your person's name. Only when they decided that, with their own reason as the note.",
 };
@@ -265,6 +267,11 @@ const describe = (operation: Operation) =>
   ]
     .filter((part, i, all) => part && all.indexOf(part) === i)
     .join("\n\n");
+
+/** "hours_of_service" is "hours of service". */
+const featureName = (feature: string) => feature.replaceAll("_", " ");
+const offNote = ({ feature, answersWhileOff }: Operation) =>
+  `The company has switched off ${featureName(feature ?? "")}, for everyone. ${answersWhileOff ? "This works only on what is already on record. Use it only when the person asks for that." : "OllieFMS refuses this until an administrator switches it on again."}`;
 
 /** How alike two names are: shared letters in order, over the longer length. */
 function likeness(a: string, b: string): number {
@@ -315,8 +322,19 @@ export class Toolbox {
 
   constructor(private readonly context: ToolContext) {
     this.operations = new Map(
-      [...context.knowledge.catalog.operations].filter(([, o]) => admits(context.caller.scopes, o)),
+      [...context.knowledge.catalog.operations].filter(
+        ([, o]) => admits(context.caller.scopes, o) && (o.answersWhileOff || !this.isOff(o)),
+      ),
     );
+  }
+
+  /** Whether it belongs to something the company has switched off. */
+  isOff(operation: Operation): boolean {
+    return isOff(this.context.caller.features, operation);
+  }
+
+  describe(operation: Operation): string {
+    return this.isOff(operation) ? `${offNote(operation)}\n\n${describe(operation)}` : describe(operation);
   }
 
   /** What runs it: the tool it is, or the one that takes it by name. */
@@ -337,6 +355,8 @@ export class Toolbox {
     const refused = catalog.operations.get(id);
     if (refused?.id.startsWith("v2Import."))
       return `${this.context.caller.name} may not use ${id} here: programs that people sign in with aren't given company:import. An owner makes a service account for the move. The skill move-from-v2 has the steps.`;
+    // Not offered, but OllieFMS is the judge: it may be on again since, or this may repeat a call that got no answer.
+    if (refused && admits(this.context.caller.scopes, refused) && this.isOff(refused)) return refused;
     if (refused)
       return `${this.context.caller.name} may not use ${id}: it needs ${refused.scopes.join(" or ")}. An administrator can change what their account allows, or the sign-in may have left it out.`;
     const close = nearest(id, this.operations.keys());
@@ -452,27 +472,30 @@ export class Toolbox {
       .split(/[^a-z0-9]+/)
       .filter((w) => w.length > 1)
       .map((w) => (w.length > 3 ? w.replace(/(es|s|ing|ed)$/, "") : w));
-    return [...this.operations.values()]
-      .filter((o) => !section || o.section === section || o.id.startsWith(`${section}.`))
-      .map((o) => {
-        const id = o.id.toLowerCase();
-        const summary = `${o.summary}${searchWords(o)}`.toLowerCase();
-        const rest = `${o.section} ${o.description} ${aboutTablets(o)}`.toLowerCase();
-        let score = words.length ? 0 : 1;
-        for (const word of words)
-          score += id.includes(word) ? 5 : summary.includes(word) ? 3 : rest.includes(word) ? 1 : 0;
-        return [score, o] as const;
-      })
-      .filter(([score]) => score > 0)
-      .sort((a, b) => b[0] - a[0])
-      .map(([, o]) => o);
+    return (
+      [...this.operations.values()]
+        .filter((o) => !section || o.section === section || o.id.startsWith(`${section}.`))
+        .map((o) => {
+          const id = o.id.toLowerCase();
+          const summary = `${o.summary}${searchWords(o)}`.toLowerCase();
+          const rest = `${o.section} ${o.description} ${aboutTablets(o)}`.toLowerCase();
+          let score = words.length ? 0 : 1;
+          for (const word of words)
+            score += id.includes(word) ? 5 : summary.includes(word) ? 3 : rest.includes(word) ? 1 : 0;
+          return [score, o] as const;
+        })
+        .filter(([score]) => score > 0)
+        // What the company has no use for comes last.
+        .sort((a, b) => Number(this.isOff(a[1])) - Number(this.isOff(b[1])) || b[0] - a[0])
+        .map(([, o]) => o)
+    );
   }
 
   explainOperation(operation: Operation): string {
     return JSON.stringify({
       operation: operation.id,
       use: this.toolOf(operation),
-      about: describe(operation),
+      about: this.describe(operation),
       input: inputSchema(operation, this.context.files),
       answers: operation.answer === "file" ? "a file" : operation.answerFields,
     });
@@ -485,10 +508,20 @@ const AS_ASKED =
 /** What the agent is told once, about where it is and as whom. */
 export function instructions({ caller, knowledge, all }: ToolContext, skills: boolean): string {
   const history = knowledge.catalog.operations.get("events.list");
+  const off = [
+    ...new Set(
+      [...knowledge.catalog.operations.values()]
+        .filter((o) => isOff(caller.features, o))
+        .map((o) => featureName(o.feature ?? "")),
+    ),
+  ].sort();
   return [
     `OllieFMS is a trucking company's fleet management system: loads, trips, drivers, equipment, documents, billing, pay, maintenance and compliance. You act as ${caller.name}, with exactly what their account allows; what you do is recorded as theirs.${history?.answerFields.includes("clientId") && admits(caller.scopes, history) ? ` The history (events.list) says who changed a record, when and with which program; a change made through yours has the clientId ${JSON.stringify(caller.client)}.` : ""}`,
     caller.closed
       ? "This company's OllieFMS account is closed. Almost everything is refused until it is switched back on, so say that first and don't keep trying. Nothing was deleted. An owner can still get a copy of all its records, though not through you: whoever runs their OllieFMS can say how. An administrator can still take away a person's or a program's access. me.get may say why and since when, and where to switch the account back on. If its closing.deletion has a date, tell them that before anything else: from then on the records can be deleted for good, unless the account is switched back on first. Where any of this is null, this sign-in isn't told or it isn't set, so send them to whoever runs their OllieFMS."
+      : "",
+    off.length
+      ? `The company has switched off: ${off.join(", ")}. Don't offer these or bring them up, and pass over what a skill or guide says of them. Nobody can add to them, whatever their account allows, and OllieFMS doesn't remind anyone of them. What OllieFMS still lists, warns of or refuses counts all the same: driver licences, medical cards, registrations, annual inspections and units out of service still hold up a dispatch, whatever is off. When asked about one, say that the company has switched it off: nothing was deleted, what is on record can still be read, and an administrator can switch it on again.`
       : "",
     "A load is what a customer pays for. A trip is what a truck and driver do; it can carry loads, or none.",
     all
@@ -520,7 +553,7 @@ export function registerTools(server: McpServer, context: ToolContext): Toolbox 
       toolName(operation.id),
       {
         title: operation.summary,
-        description: describe(operation),
+        description: box.describe(operation),
         inputSchema: shown,
         annotations: { ...ANNOTATIONS[operation.risk], title: operation.summary },
       },
@@ -557,7 +590,12 @@ export function registerTools(server: McpServer, context: ToolContext): Toolbox 
     async ({ query, area }) => {
       const found = box.search(query, area);
       if (!found.length) return text("Nothing matches. Try other words, or an area alone.") as CallToolResult;
-      const lines = found.slice(0, 40).map((o) => `${o.id} (${box.toolOf(o)}): ${o.summary}`);
+      const lines = found
+        .slice(0, 40)
+        .map(
+          (o) =>
+            `${o.id} (${box.toolOf(o)})${box.isOff(o) ? " [switched off by the company]" : ""}: ${o.summary}`,
+        );
       if (found.length > 40) lines.push(`and ${found.length - 40} more: use more words`);
       return text(lines.join("\n")) as CallToolResult;
     },
