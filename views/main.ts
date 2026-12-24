@@ -300,7 +300,8 @@ function stopItem(stop: Stop, places: Tips[], road: Road = {}): HTMLElement {
       planned && el("span", { className: "quiet", textContent: planned }),
       ...actual.map((text) => el("span", { textContent: String(text) })),
       late > 0 && el("span", { className: "bad", textContent: lateBy(late) }),
-      next?.assumesRested && el("span", { className: "quiet", textContent: "if the driver is rested" }),
+      (next?.assumesRested || next?.restUnconfirmed) &&
+        el("span", { className: "quiet", textContent: "if the driver is rested" }),
     ),
     ...told.map((text) => el("p", { className: "told", textContent: String(text) })),
     contacts.length > 0 &&

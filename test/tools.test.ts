@@ -119,6 +119,12 @@ describe("the toolbox", () => {
     for (const id of ["hos.hours.create", "checkCalls.create"])
       expect(about(id), id).toContain("Leave recapMinutes and split out");
     expect(about("hos.plan")).not.toContain("Leave recapMinutes");
+    // What the server made ready to send has them, and goes in whole.
+    expect(about("hos.hours.create")).toContain(
+      "ifOffDuty or ifOnDuty from hos.available, which goes in whole",
+    );
+    expect(about("checkCalls.create")).not.toContain("ifOffDuty");
+    expect(about("hos.available")).toContain("a parked truck doesn't prove that");
     expect(about("trips.correctPay")).not.toContain("follows the stops");
   });
 
