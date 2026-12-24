@@ -111,6 +111,22 @@ describe("the toolbox", () => {
     expect((await box(fetch).run(operation("maintenance.create"), order)).isError).toBeUndefined();
   });
 
+  it("leaves a company's palette out unless it is asked for", async () => {
+    const palette = { light: { background: "#ffffff" }, dark: { background: "#111111" } };
+    const brand = { name: "Acme", mainColor: "#d3202f", menuColor: null, palette };
+    const said = async (id: string, input: Record<string, unknown>, body: object) => {
+      const { content } = await box(fakeFetch({ body }).fetch).run(operation(id), input);
+      return JSON.stringify(content);
+    };
+    const me = { id: "p1", brand };
+    expect(await said("me.get", {}, me)).toContain("#d3202f");
+    expect(await said("me.get", {}, me)).not.toContain("palette");
+    expect(await said("me.get", { fields: ["brand.palette.dark"] }, me)).toContain("#111111");
+    expect(await said("brand.update", { mainColor: "#d3202f" }, brand)).not.toContain("palette");
+    expect(operation("brand.palettes").palettes).toEqual(["palette", "schemes.palette"]);
+    expect(box(fakeFetch({}).fetch).explainOperation(operation("trips.get"))).not.toContain("palette");
+  });
+
   it("asks for miles to be left to the server, where the server works them out", () => {
     const { fetch } = fakeFetch({});
     const about = (id: string) => box(fetch).explainOperation(operation(id));

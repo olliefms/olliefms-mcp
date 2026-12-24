@@ -49,6 +49,8 @@ export interface Operation {
   answerFields: string[];
   /** Where a record holds a line to draw on a map, such as `legs.ahead`: thousands of numbers. */
   lines: string[];
+  /** Where it holds the colors an app is painted with, such as `brand.palette`: dozens that tell an agent nothing. */
+  palettes: string[];
   paged: boolean;
   /** The answer holds its records under `items`. */
   listed: boolean;
@@ -141,26 +143,29 @@ function joined(schema: Schema): Schema {
   };
 }
 
-/** The GeoJSON lines in a record, by the names that lead to them. */
-function linesIn(schema: Schema, path: string[] = []): string[] {
+/** Where in a record something is, by the names that lead to it. */
+function placesOf(is: (part: Schema) => boolean, schema: Schema, path: string[] = []): string[] {
   const parts = [schema, ...((schema.allOf ?? schema.anyOf ?? []) as Schema[])];
-  if (parts.some((p) => p.properties?.coordinates && p.properties.type?.enum?.includes("LineString")))
-    return [path.join(".")];
+  if (parts.some(is)) return [path.join(".")];
   return parts.flatMap((p) => [
-    ...(p.items ? linesIn(p.items, path) : []),
-    ...Object.entries(p.properties ?? {}).flatMap(([name, inner]) => linesIn(inner, [...path, name])),
+    ...(p.items ? placesOf(is, p.items, path) : []),
+    ...Object.entries(p.properties ?? {}).flatMap(([name, inner]) => placesOf(is, inner, [...path, name])),
   ]);
 }
+/** A GeoJSON line. */
+const isLine = ({ properties: p }: Schema) => Boolean(p?.coordinates && p.type?.enum?.includes("LineString"));
+const isPalette = ({ properties: p }: Schema) => Boolean(p?.light?.properties?.background && p.dark);
 
 /** What an answer holds: a list's items, or the record itself. */
 function answerOf(
   schema: Schema | undefined,
-): Pick<Operation, "lines" | "paged" | "listed"> & { fields: string[] } {
-  if (!schema) return { fields: [], lines: [], paged: false, listed: false };
+): Pick<Operation, "lines" | "palettes" | "paged" | "listed"> & { fields: string[] } {
+  if (!schema) return { fields: [], lines: [], palettes: [], paged: false, listed: false };
   const items = schema.properties?.items?.items;
   return {
     fields: Object.keys((items ?? schema).properties ?? {}),
-    lines: linesIn(items ?? schema),
+    lines: placesOf(isLine, items ?? schema),
+    palettes: placesOf(isPalette, items ?? schema),
     paged: schema.properties?.nextCursor !== undefined,
     listed: items !== undefined,
   };
@@ -227,7 +232,7 @@ function compile(
 
   const answerTypes = Object.keys(success?.content ?? {});
   const json = success?.content?.["application/json"]?.schema;
-  const { fields, lines, paged, listed } = answerOf(json && inline(json, all));
+  const { fields, lines, palettes, paged, listed } = answerOf(json && inline(json, all));
   const description = raw.description ?? "";
   const operation: Operation = {
     id,
@@ -257,6 +262,7 @@ function compile(
     answer: json ? "json" : answerTypes.length || method === "get" ? "file" : "empty",
     answerFields: fields,
     lines,
+    palettes,
     paged,
     listed,
     // A key used again would bring back the first report's answer for a corrected one.

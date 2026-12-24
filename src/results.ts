@@ -67,7 +67,8 @@ export function jsonResult(
 ): ToolResult {
   if (answer.kind === "empty") return text(`${operation.id}: done.`);
   const whole = answer.value as { items?: unknown; attribution?: unknown } | null;
-  const named = operation.lines.filter((l) => fields?.some((f) => f === l || f.startsWith(`${l}.`)));
+  const asked = (path: string) => fields?.some((f) => f === path || f.startsWith(`${path}.`));
+  const named = operation.lines.filter(asked);
   const wanted = fields?.length
     ? [
         ...fields,
@@ -83,8 +84,8 @@ export function jsonResult(
       ? { ...whole, items: pick(whole?.items, wanted) }
       : pick(whole, wanted);
   const inRecord = (line: string) => [...(operation.listed ? ["items"] : []), ...line.split(".")];
-  for (const line of operation.lines)
-    if (!named.includes(line)) value = at(value, inRecord(line), () => undefined);
+  for (const path of [...operation.lines, ...operation.palettes])
+    if (!asked(path)) value = at(value, inRecord(path), () => undefined);
   const said = JSON.stringify(value);
   if (said.length <= MAX_CHARS) return text(said);
   // There is no asking for less of a line, so a long one is given with fewer points.
