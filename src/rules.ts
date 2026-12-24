@@ -102,6 +102,9 @@ export function forbiddenHere(operation: Operation, options: { credentials: bool
   // The first step to deleting a whole company, and what holds it off. Reopening one does too (aboutDeletion).
   if (/^instance\.tenants\.\w*deletion$/i.test(id))
     return "Whether and when a company's records are deleted is for the server's operator to settle, without an agent.";
+  // It writes into the company's own history which member of staff looked, and why: a person's word.
+  if (id === "instance.tenants.supportLook")
+    return "A look at how a company is set up is recorded for that company with the name of the person who took it, so a member of the server's staff does it themselves.";
   // Whoever sets this decides who gets in as almost anyone in the company, and an agent may be talked into it.
   if (/^idp\.companySignIn\.(?!get$)/.test(id))
     return "Where a company's people sign in is for an administrator to settle, without an agent: whoever runs that sign-in server can sign in as almost any of them. The administrator does it themselves; the steps are at https://github.com/olliefms/olliefms-server/blob/main/docs/operations/company-sign-in.md. idp.companySignIn.get says how it is set now.";
