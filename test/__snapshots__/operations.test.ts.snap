@@ -16,6 +16,7 @@ exports[`the catalog > keeps passwords and secrets out of conversations unless t
   "instance.tenants.cancelDeletion",
   "instance.tenants.inviteOwner",
   "instance.tenants.scheduleDeletion",
+  "instance.tenants.supportLook",
   "me.changes",
   "me.reportHealth",
   "modules.settings.put",

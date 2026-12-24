@@ -63,6 +63,9 @@ describe("the catalog", () => {
       expect(withCredentials.withheld.get(id), id).toContain("An owner can get it");
     for (const id of ["instance.tenants.scheduleDeletion", "instance.tenants.cancelDeletion"])
       expect(withCredentials.withheld.get(id), id).toContain("without an agent");
+    // Recorded for the company as a person's own look. The company's administrators may ask who looked.
+    expect(withCredentials.withheld.get("instance.tenants.supportLook")).toContain("themselves");
+    expect(operation("settings.supportAccess.list").risk).toBe("read");
     expect(operation("idp.users.create").input.properties).not.toHaveProperty("password");
     // Nor who may sign in as almost anybody in the company. How it is set may be read.
     const signIn = (verb: string) =>

@@ -312,6 +312,9 @@ All are environment variables. An unknown `OLLIE_MCP_` name stops it from starti
   OllieFMS has that, but not set or remove it, whatever `OLLIE_MCP_CREDENTIAL_TOOLS` says. An administrator
   does it, as the server's [guide](https://github.com/olliefms/olliefms-server/blob/main/docs/operations/company-sign-in.md) describes. Once it is set, somebody for whom an administrator's agent makes an
   account may get in with their address there at once, without a link from the app. Agents are told to say so and ask first.
+- **Looks by the operator's staff.** An administrator's agent can read when the operator looked at how the company is set
+  up, who did, and why, from the first OllieFMS that records it. Taking such a look is kept from agents, the operator's own
+  included, whatever `OLLIE_MCP_CREDENTIAL_TOOLS` says: it is recorded under the name of the person who took it.
 - **Downloading all records.** No tool here gives the export of a whole company, whatever `OLLIE_MCP_CREDENTIAL_TOOLS`
   says, and this server doesn't have programs ask for the right to it (`company:export`). A program can still ask by
   itself: `IDP_CIMD_SCOPES` or `--scope` without it rules that out. An owner gets the export as the server's
