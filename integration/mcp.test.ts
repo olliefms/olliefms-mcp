@@ -348,6 +348,24 @@ describe("a day's work", () => {
     const remaining = await use(driver, "read_data", { operation: "hos.available", input: {} });
     expect(remaining.text).toContain("390");
     expect(remaining.text.replace(/\s/g, "")).toContain('"recapMinutes":[300,200]');
+    // A rest entered again with its old start, though the driver worked in between, is said to be broken.
+    const other = (
+      await use(owner, "make_change", { operation: "drivers.create", input: { name: "Bo Broken" } })
+    ).json();
+    const hoursAgo = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString();
+    const rest = { status: "off_duty", restingSince: hoursAgo(9) };
+    let rested = "";
+    for (const [h, said] of [
+      [8, rest],
+      [3, { status: "driving" }],
+      [1, { ...rest, driveMinutes: 200 }],
+    ] as const) {
+      const input = { ...hours, ...said, driverId: other.id, asOf: hoursAgo(h) };
+      const answer = await use(owner, "make_change", { operation: "hos.hours.create", input });
+      expect(answer.failed, answer.text).toBe(false);
+      rested = answer.text;
+    }
+    expect(rested).toContain('"restBroken":true');
     const paper = await use(driver, "make_change", {
       operation: "documents.create",
       input: {

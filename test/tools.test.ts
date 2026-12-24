@@ -137,16 +137,18 @@ describe("the toolbox", () => {
     expect(about("trips.update")).toContain("Leave loadedMiles and deadheadMiles out");
     expect(about("loads.create")).toContain("Leave miles out");
     for (const id of ["hos.hours.create", "checkCalls.create"])
-      expect(about(id), id).toContain("Leave recapMinutes and split out");
+      expect(about(id), id).toMatch(/Leave recapMinutes and split out.*restingSince only as they say it/);
     expect(about("hos.plan")).not.toContain("Leave recapMinutes");
-    // What the server made ready to send has recapMinutes, and goes in whole.
-    expect(about("hos.hours.create")).toContain("ifOffDuty or ifOnDuty, which goes in whole");
+    // Nobody is asked about parked time. What the server made ready to send goes in whole.
+    expect(about("hos.hours.create")).toContain("ifOffDuty or ifOnDuty: that goes in whole");
     expect(about("checkCalls.create")).not.toContain("ifOffDuty");
-    expect(about("hos.available")).toContain("a parked truck doesn't prove that");
+    for (const id of ["hos.hours.create", "hos.available"])
+      expect(about(id), id).toContain("restBroken true");
+    expect(about("hos.available")).toContain("don't ask them to");
     // A server from before the estimates has none to explain.
     const { answerFields, ...older } = operation("hos.available");
     const before = { ...older, answerFields: answerFields.filter((name) => name !== "estimate") };
-    expect(box(fetch).explainOperation(before)).not.toContain("parked");
+    expect(box(fetch).explainOperation(before)).not.toContain("30 minutes");
     expect(about("trips.correctPay")).not.toContain("follows the stops");
   });
 

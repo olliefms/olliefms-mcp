@@ -148,18 +148,6 @@ it("says where a trip under way is and what is ahead of it", async () => {
   expect(JSON.parse(said).road.nextStop.drivingMinutesLeft).toBe(1700);
 });
 
-it("says that an arrival counts on a rest nobody has confirmed", async () => {
-  const plan = {
-    ...ahead["hours-plan"],
-    drivers: [{ assumedRested: false }],
-    warnings: [{ code: "rest_estimated" }],
-  };
-  const { page, said } = await showTrip(none, everyScope, underWay, { ...ahead, "hours-plan": plan });
-  expect(page.road?.nextStop).toMatchObject({ minutesLate: 3062, restUnconfirmed: true });
-  expect(page.road?.nextStop).not.toHaveProperty("assumesRested");
-  expect(JSON.parse(said).road.about).toContain("nobody has confirmed");
-});
-
 it("leaves out what it can't know of the road", async () => {
   const road = async (trip: object, given: Record<string, object>) =>
     (await showTrip(none, everyScope, { ...underWay, ...trip }, given)).page.road;
