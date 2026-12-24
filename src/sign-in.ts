@@ -1,8 +1,11 @@
 /** OllieFMS's own page on signing in to this address. It names the address exactly as people type it. */
 export const RESOURCE_METADATA = "/.well-known/oauth-protected-resource/mcp";
 
-/** Everything the company has on record, at once. No tool here gives it, so no program needs to be let near it. */
-const NEVER_ASKED = /(^|:)company:export$/;
+/**
+ * Everything the company has on record, taken out or replaced at once. No tool here gives the first, and a service
+ * account does the second, so no program that people sign in with needs to be let near either.
+ */
+const NEVER_ASKED = /(^|:)company:(export|import)$/;
 const FRESH_MS = 5 * 60_000;
 const RETRY_MS = 15_000;
 

@@ -7,7 +7,8 @@ account can do in the app, nothing more, and what it does is recorded as yours.
 - **Everything the app can do.** Every operation of the server's API that you may use, from booking a load to
   closing the month. An upgraded server's new operations appear by themselves.
 - **Skills.** Step-by-step guides an agent loads for common jobs: a load from a rate confirmation, planning and
-  dispatching a trip, driving it, check calls, invoicing, collections, driver pay, month end, IFTA, maintenance.
+  dispatching a trip, driving it, check calls, invoicing, collections, driver pay, month end, IFTA, maintenance, moving in
+  from OllieFMS v2.
 - **Events.** An agent can be told when something happens, such as a truck running late or a document arriving,
   instead of asking over and over.
 - **Views.** In programs that show [MCP Apps](https://modelcontextprotocol.io/extensions/apps/overview), a table or a trip

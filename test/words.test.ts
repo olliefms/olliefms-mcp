@@ -113,6 +113,14 @@ it("has skills call everyday operations by their tools' names", async () => {
   for (const { name, content, needs } of skills) {
     const body = content.replace(/^---\n[\s\S]*?\n---\n/, "");
     for (const id of COMMON) expect(body.includes(`\`${id}\``), `${name} ${id}`).toBe(false);
-    for (const id of needs) expect(catalog.operations.has(id), `${name} ${id}`).toBe(true);
+    for (const id of needs.flat()) expect(catalog.operations.has(id), `${name} ${id}`).toBe(true);
   }
+});
+
+it("shows how to move from v2 to the office and to the account made for it, not to drivers", async () => {
+  const shelf = await SkillShelf.load();
+  const shown = (...ids: string[]) => shelf.for(new Set(ids)).map((s) => s.name);
+  expect(shown("loads.create")).toContain("move-from-v2");
+  expect(shown("v2Import.get")).toEqual(["move-from-v2"]);
+  expect(shown("me.trips")).not.toContain("move-from-v2");
 });

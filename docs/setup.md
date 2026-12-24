@@ -306,6 +306,10 @@ All are environment variables. An unknown `OLLIE_MCP_` name stops it from starti
   says, and this server doesn't have programs ask for the right to it (`company:export`). A program can still ask by
   itself: `IDP_CIMD_SCOPES` or `--scope` without it rules that out. An owner gets the export as the server's
   [guide](https://github.com/olliefms/olliefms-server/blob/main/docs/operations/company-export.md) describes.
+- **Moving in from OllieFMS v2.** An agent can explain the move and, with a command line, do it. This
+  server has no program ask for the right to it (`company:import`), so a person's sign-in normally can't. A program can
+  still ask by itself: `IDP_CIMD_SCOPES` or `--scope` without it rules that out. An owner makes a service account for the move, as the server's [guide](https://github.com/olliefms/olliefms-server/blob/main/docs/operations/v2-migration.md)
+  describes, and deletes it afterwards.
 - **Its log** has problems only: no tokens, links or records.
 
 ## On one computer

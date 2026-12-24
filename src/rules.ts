@@ -32,6 +32,8 @@ const LASTING_IDS = new Set([
   // A driver's signature, and the carrier's certification on the reports that name the defect.
   "me.reviewInspection",
   "maintenance.complete",
+  // All of a company's records at once. It can't be undone.
+  "v2Import.import",
   "webhooks.retryDelivery",
   "webhooks.update",
   "instance.tenants.create",
@@ -98,6 +100,9 @@ export function forbiddenHere(operation: Operation, options: { credentials: bool
   // The first step to deleting a whole company, and what holds it off. Reopening one does too (aboutDeletion).
   if (/^instance\.tenants\.\w*deletion$/i.test(id))
     return "Whether and when a company's records are deleted is for the server's operator to settle, without an agent.";
+  // Hashes of every piece, and the pieces: a program's work.
+  if (id === "v2Import.start" || id === "v2Import.sendPart")
+    return "The export is sent by the program that made it, olliefms-v2-export. The skill move-from-v2 has the steps.";
   if (id === "system.actions") return "It describes this API to programs.";
   // A person can be made without a password, and sent a link to choose one from the app.
   if (id === "idp.users.create" && !options.credentials) {

@@ -205,6 +205,8 @@ const SOMEBODYS_WORD: Record<string, string> = {
     "This is the driver's own signature, saying that they inspected the equipment. Send only what they told you they found: never answer an item for them. Read the report back, show them the words they sign (me.inspectionForm, statements), and send signedName as they typed it for this report. If no answer comes, send the same again with nothing changed, inspectedAt included: with a new time it is a second report.",
   "me.reviewInspection":
     "This is the driver's own signature. Only after you have told them every defect on the report and whether it is certified as dealt with, shown them the words they sign (me.inspectionForm, statements.review), and they typed their name for it. readAt is when you read the report you told them of: a repair certified after that is one they haven't heard about.",
+  "v2Import.import":
+    "Only when an owner has seen this very trial run's report (v2Import.getReport, or the file olliefms-v2-export wrote), made its choices, payFrom above all, and said yes to the import. It fills or replaces the company's records and can't be undone.",
   "maintenance.complete":
     "Where the record names defects, this certifies on the drivers' inspection reports that they were repaired, in your person's name. Only when they say that the work was done.",
   "maintenance.defects.close":
@@ -316,6 +318,8 @@ export class Toolbox {
     const withheld = catalog.withheld.get(id);
     if (withheld) return `${id} is not available here. ${withheld}`;
     const refused = catalog.operations.get(id);
+    if (refused?.id.startsWith("v2Import."))
+      return `${this.context.caller.name} may not use ${id} here: programs that people sign in with aren't given company:import. An owner makes a service account for the move. The skill move-from-v2 has the steps.`;
     if (refused)
       return `${this.context.caller.name} may not use ${id}: it needs ${refused.scopes.join(" or ")}. An administrator can change what their account allows, or the sign-in may have left it out.`;
     const close = nearest(id, this.operations.keys());
