@@ -701,9 +701,8 @@ it("leaves alone what the company has switched off", async () => {
       "ifta.rates.list (read_data) [switched off by the company]",
     );
     const add = { operation: "ifta.recomputeDistance", input: { from: "2026-07-01", to: "2026-07-02" } };
-    expect((await use(later, "make_change", add)).text).toMatch(/company has switched off ifta/);
-    // One that doesn't know yet hears it from OllieFMS.
-    expect((await use(owner, "make_change", add)).text).toMatch(/403 feature-off/);
+    for (const agent of [later, owner])
+      expect((await use(agent, "make_change", add)).text).toMatch(/403 feature-off.*for everyone/s);
     const read = await use(later, "read_data", {
       operation: "ifta.rates.list",
       input: { quarter: "2026-Q3" },
@@ -712,6 +711,9 @@ it("leaves alone what the company has switched off", async () => {
   } finally {
     const back = { operation: "settings.features.update", input: { ifta: true } };
     expect((await use(later, "make_lasting_change", back)).failed).toBe(false);
+    // It counts at once, also for one that was told it is off.
+    const again = { operation: "ifta.recomputeDistance", input: { from: "2026-07-01", to: "2026-07-02" } };
+    expect((await use(later, "make_change", again)).text).not.toContain("feature-off");
     await later.close();
   }
 });

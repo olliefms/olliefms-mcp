@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { Api } from "../src/api.js";
+import type { Operation } from "../src/operations.js";
 import { jsonResult, pick } from "../src/results.js";
+import { SkillShelf } from "../src/skills.js";
 import { type FileAccess, instructions, nearest, Toolbox } from "../src/tools.js";
 import { caller, catalog, fakeFetch, knowledge, operation } from "./fixtures.js";
 
@@ -296,9 +298,20 @@ describe("a company that has switched features off", () => {
       expect(box.operations.has(id), id).toBe(false);
     for (const id of ["invoices.get", "invoices.void", "me.inspections", "expenses.create", "loads.create"])
       expect(box.operations.has(id), id).toBe(true);
-    expect(box.find("invoices.create")).toMatch(/company has switched off invoicing.*for everyone/);
+    // Asked for by name, it is OllieFMS that says no, or yes where it is on again since.
+    expect(box.explainOperation(box.find("invoices.create") as Operation)).toMatch(
+      /switched off invoicing, for everyone\. OllieFMS refuses this until/,
+    );
     expect(box.explainOperation(operation("invoices.get"))).toContain("has switched off invoicing");
     expect(box.explainOperation(operation("expenses.create"))).not.toContain("switched off");
+  });
+
+  it("keeps the skills that still have a use", async () => {
+    const shelf = await SkillShelf.load();
+    const names = (...off: string[]) => shelf.for(new Toolbox(without(...off)).operations).map((s) => s.name);
+    expect(names("ifta")).not.toContain("ifta-quarter");
+    expect(names()).toContain("ifta-quarter");
+    expect(names("invoicing")).toContain("close-out-and-invoice");
   });
 
   it("says that an account isn't allowed rather than that it is off, where both hold", () => {

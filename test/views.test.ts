@@ -224,5 +224,5 @@ it("shows nothing of what the company has switched off", async () => {
   expect(asked.sort()).toEqual(["latest", "route"]);
   expect(page.tips).toBeUndefined();
   expect(page.road?.nextStop?.estimatedArrival).toBeUndefined();
-  expect(said).toContain("not available");
+  expect(said).toContain("switched off driver tips");
 });

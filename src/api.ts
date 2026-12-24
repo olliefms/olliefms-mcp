@@ -33,8 +33,10 @@ export class RefusedError extends Error {
     readonly status: number,
     readonly problem: Record<string, unknown>,
     readonly retryAfter: string | null,
+    /** The switchable feature the operation itself belongs to. */
+    feature: string | null = null,
   ) {
-    super(RefusedError.describe(operation, status, problem, retryAfter));
+    super(RefusedError.describe(operation, status, problem, retryAfter, feature));
   }
 
   private static describe(
@@ -42,6 +44,7 @@ export class RefusedError extends Error {
     status: number,
     problem: Record<string, unknown>,
     retryAfter: string | null,
+    feature: string | null,
   ): string {
     const { type, title, detail, status: _, errors, ...more } = problem;
     const code = typeof type === "string" ? type.split("/").pop() : undefined;
@@ -61,7 +64,9 @@ export class RefusedError extends Error {
       lines.push("Tell the person, and don't try again until they say that the account is back on.");
     if (code === "feature-off")
       lines.push(
-        "The company has switched this off for everyone, so it is not about what your person may do. Tell them, and don't try again unless they say that it is back on.",
+        problem.feature === feature
+          ? "The company has switched this off for everyone, so it is not about what your person may do. Tell them, and don't try again unless they say that it is back on."
+          : `Only a part of this belongs to ${String(problem.feature).replaceAll("_", " ")}, which the company has switched off for everyone. Nothing was saved. Leave that part out, such as a scale ticket's fee or a terminal's paySchedule, tell the person, and send the rest again.`,
       );
     if (retryAfter) lines.push(`Try again after ${retryAfter} seconds.`);
     return lines.join("\n");
@@ -164,7 +169,7 @@ export class Api {
           continue;
         }
         if (!response.ok) {
-          const refused = await refusal(operation.id, response);
+          const refused = await refusal(operation, response);
           // Neither is a no: a proxy lost the answer, or the first try is still running under this key.
           const running = refused.problem.type === IN_PROGRESS;
           if (
@@ -233,7 +238,7 @@ export function sniff(bytes: Uint8Array): string | null {
   return null;
 }
 
-async function refusal(id: string, response: Response): Promise<RefusedError> {
+async function refusal({ id, feature }: Operation, response: Response): Promise<RefusedError> {
   const text = await response.text().catch(() => "");
   let problem: Record<string, unknown> = {};
   try {
@@ -243,7 +248,7 @@ async function refusal(id: string, response: Response): Promise<RefusedError> {
   } catch {
     // Not the API's own answer: a proxy's page, which says nothing an agent can use.
   }
-  return new RefusedError(id, response.status, problem, response.headers.get("retry-after"));
+  return new RefusedError(id, response.status, problem, response.headers.get("retry-after"), feature);
 }
 
 async function readAnswer(operation: Operation, response: Response): Promise<Answer> {

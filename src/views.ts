@@ -257,7 +257,7 @@ export function registerViews(server: McpServer, box: Toolbox, all: boolean): vo
                 road: {
                   ...road,
                   about:
-                    "drivingMinutesLeft is driving alone, from asOf. estimatedArrival is OllieFMS's estimate, with breaks and rests, not the driver's word; assumesRested: no usable hours are entered, so it can be later still. minutesLate is there only when that is late. No estimatedArrival: the stop has an eta still to come, or there is no plan to rely on or none your person may read.",
+                    "drivingMinutesLeft is driving alone, from asOf. estimatedArrival is OllieFMS's estimate, with breaks and rests, not the driver's word; assumesRested: no usable hours are entered, so it can be later still. minutesLate is there only when that is late. No estimatedArrival: the stop has an eta still to come, or there is no plan to rely on, or none here: your person may not read it, or the company has switched off hours of service.",
                 },
               }),
               checkCalls: recent ?? "could not be read",
@@ -265,7 +265,12 @@ export function registerViews(server: McpServer, box: Toolbox, all: boolean): vo
                 advice?.map(({ more, ...place }) => ({
                   ...place,
                   ...(more && { more: `${more} more, which trips.tips has` }),
-                })) ?? (tips ? "could not be read" : "not available to this account or on this server"),
+                })) ??
+                (tips
+                  ? "could not be read"
+                  : operations.has("trips.tips")
+                    ? "the company has switched off driver tips"
+                    : "not available to this account or on this server"),
             }),
           ),
           "tell them about it in words.",

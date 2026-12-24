@@ -306,7 +306,8 @@ All are environment variables. An unknown `OLLIE_MCP_` name stops it from starti
   [feature switches](https://github.com/olliefms/olliefms-server/blob/main/docs/operations/feature-switches.md) on, an
   agent isn't offered what adds to a feature that is off, nor the skills that need it. It is told what is off and that this
   holds for everyone. It can still read what is on record, and void or revoke what OllieFMS lets it. An administrator's agent can change the switches, as something to ask about first. A
-  change counts here within half a minute; a program that keeps its list of tools shows the new one when it next connects.
+  change counts here within half a minute; a program that keeps its list of tools shows the new one when it next connects,
+  and one that runs this server on its own computer when it is started again. OllieFMS itself goes by the new switches at once.
 - **Downloading all records.** No tool here gives the export of a whole company, whatever `OLLIE_MCP_CREDENTIAL_TOOLS`
   says, and this server doesn't have programs ask for the right to it (`company:export`). A program can still ask by
   itself: `IDP_CIMD_SCOPES` or `--scope` without it rules that out. An owner gets the export as the server's

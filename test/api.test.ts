@@ -67,13 +67,21 @@ describe("calling an operation", () => {
   });
 
   it("says that a feature is off for everyone, not for this person", async () => {
-    const { fetch } = fakeFetch({
-      status: 403,
-      body: { type: "https://olliefms.org/problems/feature-off", detail: "Switched off.", feature: "ifta" },
-    });
-    await expect(
-      new Api("http://ollie", fetch).call(operation("loads.get"), { id: "x" }, token),
-    ).rejects.toThrow(/403 feature-off.*not about what your person may do/s);
+    const off = (feature: string) =>
+      new Api(
+        "http://ollie",
+        fakeFetch({
+          status: 403,
+          body: { type: "https://olliefms.org/problems/feature-off", detail: "Switched off.", feature },
+        }).fetch,
+      );
+    await expect(off("ifta").call(operation("ifta.recomputeDistance"), {}, token)).rejects.toThrow(
+      /403 feature-off.*not about what your person may do/s,
+    );
+    // The ticket itself is on: only its fee is an expense.
+    await expect(off("expenses").call(operation("scaleTickets.create"), {}, token)).rejects.toThrow(
+      /Only a part of this belongs to expenses.*Nothing was saved/s,
+    );
   });
 
   it("has an agent stop asking a closed company", async () => {
