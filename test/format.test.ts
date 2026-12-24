@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
-import { at, compare, label, show, when } from "../views/format.js";
+import { at, compare, label, lateBy, show, when } from "../views/format.js";
 
 const place = { locale: "en-US", timeZone: "America/New_York" };
 
@@ -46,4 +46,14 @@ it("puts nothing last, and numbers by size", () => {
   expect([10, null, 9].sort((a, b) => compare(a, b))).toEqual([9, 10, null]);
   expect([9, null, 10].sort((a, b) => compare(a, b, true))).toEqual([10, 9, null]);
   expect(["L-10", "L-9"].sort((a, b) => compare(a, b))).toEqual(["L-9", "L-10"]);
+});
+
+it("says how late in the unit a person would", () => {
+  expect([1, 119, 120, 185, 3_062].map(lateBy)).toEqual([
+    "1 min late",
+    "119 min late",
+    "2 hr late",
+    "3 hr 5 min late",
+    "51 hr late",
+  ]);
 });

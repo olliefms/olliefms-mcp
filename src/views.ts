@@ -25,9 +25,26 @@ export type View = {
       calls: Record<string, unknown>[] | null;
       /** Null when they could not be read, absent when this account or server has none to read. */
       tips?: Tips[] | null;
+      /** Only while it is under way, and only what is known. */
+      road?: Road;
     }
   | { view: "document"; about: [label: string, value: string][]; send: Send; key: string; link: Link | null }
 );
+/** Where the truck of a trip under way is, and what it has ahead of it. */
+export type Road = {
+  lastSeen?: { near?: string; recordedAt: string };
+  nextStop?: {
+    id: string;
+    /** From where the truck was at `asOf`. */
+    milesLeft?: number;
+    drivingMinutesLeft?: number;
+    asOf?: string;
+    /** By the hours plan, when nobody has given an ETA. */
+    estimatedArrival?: string;
+    minutesLate?: number;
+    assumesRested?: boolean;
+  };
+};
 /** What drivers say of a place the trip goes to. */
 export type Tips = {
   facilityName: string;
@@ -87,6 +104,7 @@ export function registerViews(server: McpServer, box: Toolbox, all: boolean): vo
   const trip = operations.get("trips.get");
   const calls = operations.get("checkCalls.list");
   const tips = operations.get("trips.tips");
+  const ahead = ["positions.latest", "trips.route", "trips.hoursPlan"].map((id) => operations.get(id));
   const add = operations.get("documents.create");
   if (!lists.length && !trip && !add) return;
 
@@ -172,7 +190,7 @@ export function registerViews(server: McpServer, box: Toolbox, all: boolean): vo
       {
         title: "Show a trip",
         description:
-          "Shows the person one trip in the conversation: its truck and driver, each stop with its address, appointment, reference, instructions and times, tips about the place, which drivers have yet to confirm a change, and the latest check calls.",
+          "Shows the person one trip in the conversation: its truck and driver, where the truck was last seen and how far it has to go, each stop with its address, appointment, reference, instructions and times, tips about the place, which drivers have yet to confirm a change, and the latest check calls.",
         inputSchema: z.object({ id: z.string().max(100).describe("The trip's id") }),
         annotations: { ...ANNOTATIONS.read, title: "Show a trip" },
         _meta: SHOWN,
@@ -199,6 +217,11 @@ export function registerViews(server: McpServer, box: Toolbox, all: boolean): vo
             : tips
               ? null
               : undefined;
+        const road = await roadOf(value, async (i, input) => {
+          const operation = ahead[i];
+          const answer = operation && (await box.answer(operation, input, ctx.mcpReq.signal));
+          return answer && "kind" in answer && answer.kind === "json" ? answer.value : undefined;
+        });
         return shown(
           server,
           {
@@ -208,6 +231,7 @@ export function registerViews(server: McpServer, box: Toolbox, all: boolean): vo
             trip: value,
             calls: recent,
             ...(tips && { tips: advice }),
+            ...(road && { road }),
           },
           text(
             JSON.stringify({
@@ -216,6 +240,13 @@ export function registerViews(server: McpServer, box: Toolbox, all: boolean): vo
                 box.operations.has("me.tripChanges") && {
                   changes: "me.tripChanges says whether the driver has yet to confirm any",
                 }),
+              ...(road && {
+                road: {
+                  ...road,
+                  about:
+                    "drivingMinutesLeft is driving alone, from asOf. estimatedArrival is OllieFMS's estimate, with breaks and rests, not the driver's word; assumesRested: no usable hours are entered, so it can be later still. What is missing isn't known.",
+                },
+              }),
               checkCalls: recent ?? "could not be read",
               tips:
                 advice?.map(({ more, ...place }) => ({
@@ -336,6 +367,65 @@ const TIP = [
   "photoIds",
   "source",
 ];
+type Latest = {
+  items: { truck: { id: string }; near?: string | null; position: { recordedAt: string } }[];
+};
+type Route = {
+  legs: { stopId: string; progress: string }[];
+  truck: { recordedAt: string; milesToNextStop: number | null; minutesToNextStop?: number | null } | null;
+};
+type Plan = {
+  drivers: { assumedRested: boolean }[];
+  stops: { tripStopId: string | null; arriveAt: string; lateMinutes: number }[];
+  warnings: { code: string }[];
+};
+/** With these the plan leaves out part of the way, or guesses where the truck is. */
+const GUESSED =
+  /^(miles_unknown|progress_estimated|truck_moved|busy_elsewhere|earlier_trip_unplanned|no_driver)$/;
+
+/** What is ahead of a trip under way. The trip is worth showing without it, so what can't be had is left out. */
+async function roadOf(
+  trip: Record<string, unknown>,
+  read: (from: 0 | 1 | 2, input: Record<string, unknown>) => Promise<unknown>,
+): Promise<Road | undefined> {
+  if (trip.status !== "dispatched" && trip.status !== "in_transit") return undefined;
+  const { id } = trip;
+  const truckId = (trip.truck as { id: string } | null | undefined)?.id;
+  const [latest, route, plan] = (await Promise.all([
+    truckId ? read(0, { truckId }) : undefined,
+    read(1, { id }),
+    read(2, { id }),
+  ])) as [Latest | undefined, Route | undefined, Plan | undefined];
+  const road: Road = {};
+  const seen = latest?.items.find((item) => item.truck.id === truckId);
+  if (seen) road.lastSeen = { ...(seen.near && { near: seen.near }), recordedAt: seen.position.recordedAt };
+  const stops = (trip.stops ?? []) as Record<string, unknown>[];
+  // As the server has it: a stop before one that was reached is behind the truck, recorded or not.
+  const reached = stops.findLastIndex((stop) => stop.actualArrival);
+  const next = stops.slice(reached + 1).find((stop) => !stop.skipped);
+  if (!next) return seen && road;
+  const nextStop: Road["nextStop"] = { id: String(next.id) };
+  const truck = route?.legs.some((leg) => leg.progress === "current" && leg.stopId === next.id)
+    ? route.truck
+    : null;
+  if (truck && truck.milesToNextStop !== null) {
+    nextStop.milesLeft = truck.milesToNextStop;
+    if (typeof truck.minutesToNextStop === "number") nextStop.drivingMinutesLeft = truck.minutesToNextStop;
+    nextStop.asOf = truck.recordedAt;
+  }
+  const due = plan?.warnings.some(({ code }) => GUESSED.test(code))
+    ? undefined
+    : plan?.stops.find((stop) => stop.tripStopId === next.id);
+  // What somebody said comes before what is worked out.
+  if (due && !next.eta) {
+    nextStop.estimatedArrival = due.arriveAt;
+    if (due.lateMinutes > 0) nextStop.minutesLate = due.lateMinutes;
+    if (plan?.drivers.some((driver) => driver.assumedRested)) nextStop.assumesRested = true;
+  }
+  if (Object.keys(nextStop).length > 1) road.nextStop = nextStop;
+  return Object.keys(road).length ? road : undefined;
+}
+
 /** The server puts hazards first, then what nobody doubts. */
 const tipsOf = (places: Tips[]): Tips[] =>
   places
