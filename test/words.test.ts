@@ -1,12 +1,12 @@
 import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import { Api } from "../src/api.js";
-import type { OpenApi, Schema } from "../src/operations.js";
+import { Catalog, type OpenApi, type Schema } from "../src/operations.js";
 import { SkillShelf } from "../src/skills.js";
 import { COMMON, EXAMPLES, Toolbox } from "../src/tools.js";
 import { documentInput } from "../src/views.js";
 import { wordsFor } from "../src/words.js";
-import { caller, catalog, knowledge, operation } from "./fixtures.js";
+import { caller, catalog, fakeFetch, knowledge, operation } from "./fixtures.js";
 
 const doc = JSON.parse(readFileSync(new URL("./openapi.json", import.meta.url), "utf8")) as OpenApi;
 const { description, guide } = wordsFor(doc);
@@ -59,6 +59,47 @@ it("leaves no words for a web client in what an agent reads of an operation", ()
     // The address a browser comes back to is meant as one.
     if (o.id !== "modules.connect") expect(said, o.id).not.toMatch(/\/v1\//);
   }
+});
+
+it("describes every operation in words, not by its name", () => {
+  // One that fails here needs a summary in the server's API, or in SUMMARIES until it has one.
+  const raw = Object.values(doc.paths).flatMap((item) => Object.values(item) as Record<string, string>[]);
+  for (const o of catalog.operations.values()) {
+    const { summary, description: about } = raw.find((r) => r.operationId === o.id) ?? {};
+    expect(o.summary, o.id).toMatch(/\w \w/);
+    if (!summary && !about) expect(o.summary, o.id).toMatch(/^[A-Z]/);
+  }
+});
+
+it("describes one that a later server adds without a word", () => {
+  const paths = {
+    "/v1/users/{id}/keys": {
+      delete: { operationId: "users.deleteOldKeys", "x-required-scopes": [], responses: {} },
+    },
+  };
+  const later = new Catalog({ paths } as never, { credentials: false });
+  expect(later.operations.get("users.deleteOldKeys")?.summary).toBe("users: delete old keys");
+});
+
+it("names operations, not routes, when OllieFMS refuses", async () => {
+  const refused = async (body: object) => {
+    const { fetch } = fakeFetch({ status: 409, body });
+    const toolbox = new Toolbox({
+      api: new Api("http://ollie", fetch),
+      caller: caller(),
+      knowledge,
+      files: {} as never,
+      all: false,
+    });
+    return JSON.stringify((await toolbox.run(operation("accounting.getBooks"), {})).content);
+  };
+  const type = "https://olliefms.org/problems/books-not-open";
+  expect(await refused({ type, detail: "Open the books first (POST /v1/accounting/books)" })).toContain(
+    "(409 books-not-open): Open the books first (accounting.openBooks)",
+  );
+  expect(await refused({ type, errors: [{ path: "a", message: "see GET /v1/loads/{id}" }] })).toContain(
+    "- a: see loads.get",
+  );
 });
 
 it("says what a filter takes", () => {
