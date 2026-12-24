@@ -771,6 +771,27 @@ it("leaves alone what the company has switched off", async () => {
   }
 });
 
+it("gives the company a theme with a logo, and takes it off again", async () => {
+  const input = {
+    theme: { format: 1, name: "Test look", brand: { logo: "logo.png" }, radius: 4 },
+    files: { "logo.png": PNG.toString("base64") },
+  };
+  const set = await use(owner, "make_lasting_change", { operation: "brand.themeSet", input });
+  expect(set.failed, set.text).toBe(false);
+  const read = await use(owner, "read_data", { operation: "brand.theme" });
+  const { logo } = read.json().theme.brand;
+  const shown = await fetch(new URL(logo, PUBLIC));
+  expect(Buffer.from(await shown.arrayBuffer()).equals(PNG)).toBe(true);
+  const removed = await use(owner, "make_lasting_change", { operation: "brand.themeRemove", input: {} });
+  expect(removed.failed, removed.text).toBe(false);
+  expect((await use(owner, "read_data", { operation: "brand.theme" })).json().theme).toBeNull();
+  const none = await use(owner, "make_lasting_change", {
+    operation: "settings.chrome.update",
+    input: { on: false },
+  });
+  expect(none.text).toContain("no-chrome");
+});
+
 it("ran without a complaint in the log", () => {
   expect(world.problems).toEqual([]);
 });

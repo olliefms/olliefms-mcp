@@ -43,6 +43,15 @@ describe("the catalog", () => {
     for (const id of COMMON) expect(catalog.operations.has(id), id).toBe(true);
   });
 
+  it("takes no name of its own that an operation already uses", () => {
+    for (const { id, body, input } of all) {
+      const own = Object.keys(input.properties ?? {});
+      expect(own, id).not.toContain("fields");
+      expect(own, id).not.toContain("idempotencyKey");
+      if (body === "multipart") expect(own, id).not.toContain("files");
+    }
+  });
+
   // Read together: a host may let the first group run unasked. A new operation shows up here to be placed.
   it.each(["read", "change", "lasting"] as Risk[])("knows which operations are %s", (risk) => {
     const some = all.filter((o) => o.risk === risk && (risk !== "read" || o.method !== "GET"));

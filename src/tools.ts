@@ -171,6 +171,26 @@ const aboutColors = ({ id, risk, palettes }: Operation) => {
   return left;
 };
 
+/** What this server adds to an operation's inputs, and the operation's own. */
+function apart(operation: Operation, given: Record<string, unknown>) {
+  const { [EXTRA.fields]: fields, [EXTRA.key]: key, ...input } = given;
+  // A company's theme has files of its own, which are the server's to read.
+  if (operation.body !== "multipart") return { fields, key, attached: undefined, input };
+  const { [EXTRA.files]: attached, ...rest } = input;
+  return { fields, key, attached, input: rest };
+}
+
+/** What changes the app under the hands of everybody in the company. */
+const aboutLook = ({ id }: Operation) => {
+  if (id === "brand.themeSet")
+    return "It changes the app for everyone in the company, so set only what the person chose. Read brand.theme first. What you send replaces the whole theme, and every file it names has to come along in files again, also one that stays the same: a file you leave out isn't kept. Files in use are public, at the paths brand.theme gives on the OllieFMS address. Without their bytes don't send the theme without them, unless the person agrees to lose the logo, icon or font. Base64 of a file fills this conversation: for anything but small ones, the person can upload the theme in the OllieFMS app, where its Settings, Appearance has that. Colors aren't part of it: brand.update has them.";
+  if (id === "brand.themeRemove")
+    return "It deletes the theme's logo, icon and font files, so the company needs its own copies to set the theme again.";
+  if (id === "settings.chrome.update")
+    return "It changes the menu and bars for everyone in the company. Off gives the OllieFMS app's own. Which module there is, only whoever runs the server can set: with chrome null in settings.chrome.get there is nothing to switch.";
+  return "";
+};
+
 const aboutPictures = ({ id, pictures }: Operation) => {
   const left = pictures.length
     ? `Pictures are left out, each being thousands of letters; to show them on a page, name ${pictures.join(" or ")} in "fields" beside the others you need.`
@@ -292,6 +312,7 @@ const describe = (operation: Operation) =>
     aboutLines(operation),
     aboutColors(operation),
     aboutPictures(operation),
+    aboutLook(operation),
     aboutMiles(operation),
     aboutHours(operation),
     aboutTablets(operation),
@@ -420,7 +441,7 @@ export class Toolbox {
   async run(operation: Operation, given: Record<string, unknown>, signal?: AbortSignal): Promise<ToolResult> {
     const answer = await this.answer(operation, given, signal);
     if ("content" in answer) return answer;
-    const { [EXTRA.fields]: fields, [EXTRA.key]: _, [EXTRA.files]: __, ...input } = given;
+    const { fields, input } = apart(operation, given);
     if (answer.kind === "file") return this.show(operation, input, answer);
     return jsonResult(operation, answer, fields as string[] | undefined);
   }
@@ -434,12 +455,7 @@ export class Toolbox {
     const { api, caller, files } = this.context;
     const wrong = await this.check(operation, given);
     if (wrong) return wrong;
-    const {
-      [EXTRA.fields]: _,
-      [EXTRA.key]: key,
-      [EXTRA.files]: attached,
-      ...input
-    } = asFilters(operation, given);
+    const { key, attached, input } = apart(operation, asFilters(operation, given));
     if (operation.submission) input.submissionId = submissionOf(caller, operation, input);
     try {
       let uploads: Upload[] | undefined;
