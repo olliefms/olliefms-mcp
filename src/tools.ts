@@ -165,7 +165,7 @@ const aboutColors = ({ id, risk, palettes }: Operation) => {
   if (!palettes.length) return "";
   const left = `The palettes are dozens of colors worked out from mainColor and menuColor, and are left out${risk === "read" ? `; to paint something with them, name ${palettes.join(" or ")} in "fields"` : ""}.`;
   if (id === "brand.palettes")
-    return `${left} schemes has menu colors that go with a main color: offer them by name and color. To see them on the screen, the person can try them in the OllieFMS app's own settings.`;
+    return `${left} schemes has menu colors that go with a main color: offer them by name and color. deep is a deep shade of the main color that OllieFMS works out, so its menuColor is null; to choose it, send menuColor null to brand.update, or a menu color set before stays. same is the main color itself, blend and contrast are deep shades of a hue near it or across from it. Where the OllieFMS app has Settings, Appearance, the person can see them there first.`;
   if (id === "brand.update")
     return `${left} Colors change every app, page and email of the company, for everyone: set only what the person chose. brand.palettes suggests menu colors and changes nothing.`;
   return left;

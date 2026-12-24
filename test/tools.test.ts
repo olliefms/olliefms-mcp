@@ -123,6 +123,10 @@ describe("the toolbox", () => {
     expect(await said("me.get", {}, me)).not.toContain("palette");
     expect(await said("me.get", { fields: ["brand.palette.dark"] }, me)).toContain("#111111");
     expect(await said("brand.update", { mainColor: "#d3202f" }, brand)).not.toContain("palette");
+    const schemes = [{ name: "navy", mainColor: "#d3202f", menuColor: "#1c3060", palette }];
+    const offered = await said("brand.palettes", { mainColor: "#d3202f" }, { palette, schemes });
+    expect(offered).toContain("#1c3060");
+    expect(offered).not.toContain("#111111");
     expect(operation("brand.palettes").palettes).toEqual(["palette", "schemes.palette"]);
     expect(box(fakeFetch({}).fetch).explainOperation(operation("trips.get"))).not.toContain("palette");
   });
