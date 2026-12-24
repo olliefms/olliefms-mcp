@@ -173,14 +173,17 @@ const aboutMiles = ({ input, answerFields, risk }: Operation) => {
 };
 
 /** An empty value sent along unasked would wipe what the driver entered before. */
-const aboutHours = ({ input, risk }: Operation) => {
+const aboutHours = ({ id, input, risk }: Operation) => {
   const recap = input.properties?.recapMinutes ?? input.properties?.hours?.properties?.recapMinutes;
   if (risk === "read" || !recap) return "";
   // Servers before 3f5257d keep nothing.
   const kept = /entry before are kept/.test(recap.description ?? "")
     ? ": left out, those entered before are kept while they still hold"
     : "";
-  return `Leave recapMinutes and split out unless the driver tells you of them${kept}. [] and null say that there are none.`;
+  const leave = `Leave recapMinutes and split out unless the driver tells you of them${kept}. [] and null say that there are none.`;
+  return id === "hos.hours.create"
+    ? `${leave} The exception, where hos.available has them, is its ifOffDuty or ifOnDuty, which goes in whole, with the driverId. Send one only when a person who knows has said which it was: ask, and never decide it from the truck having stood still. Ask about the whole time, from when to when: ifOffDuty says that the driver did no work in any of it, nor in any earlier time under rests, and ifOnDuty that they worked through all of those, so name them too. Where parked.to is null, ifOffDuty also says that the driver is off duty even now. If they worked for a part, have come back on duty since, or it isn't the same for all the times, enter the hours left as the driver reads them off the log.`
+    : leave;
 };
 
 /** The API calls a truck's tablet a device, and people don't. */
@@ -196,11 +199,15 @@ const aboutPlaces = ({ id, answerFields }: Operation) =>
     : "";
 
 /** Where the times of a trip come from, which agents have worked out by hand. */
-const aboutTimes = ({ id }: Operation) => {
+const aboutTimes = ({ id, answerFields }: Operation) => {
+  if (id === "hos.available" && answerFields.includes("estimate"))
+    return "Not the logbook: what the logbook says goes. Where estimate isn't null, now was carried on from the hours entered by what the truck was seen to do, so call it an estimate and say when the truck was last seen (seenAt). Where it is null, now takes the driver to have rested, or driven, ever since the entry: say when that was (entered.asOf). rests are times the truck stood for 10 hours or more, counted as off duty though nobody said so: a parked truck doesn't prove that. unusable may_have_rested means it can't be told whether the driver rested: don't give any hours, have the driver asked. parked is the latest time to ask about. counted rest or unconfirmed: ask whether the driver was off duty for the whole of it, and send its ifOffDuty or ifOnDuty to hos.hours.create once a person has said. counted short: under 10 hours and taken as on duty, so don't ask about it unasked. Where now and parked are both null, the hours have to be entered.";
+  if (id === "hos.plan")
+    return "An estimate, not the logbook. Read warnings first: with rest_estimated it counts on a rest that nobody has confirmed, so say so and have the driver asked. Where a driver's assumedRested is true, there are no usable hours for them and it takes them as fully rested, so don't say that they have the hours. With miles_unknown, progress_estimated, truck_moved, busy_elsewhere or earlier_trip_unplanned don't rely on its times. A verdict of unknown is not a yes.";
   if (id === "trips.hoursPlan")
-    return "When each stop is reached, breaks and rests counted: an estimate for an arrival nobody has given, so call it that. Read warnings first: with miles_unknown, progress_estimated, truck_moved, busy_elsewhere, earlier_trip_unplanned or no_driver don't give its times as an arrival. Nor before the first stop is reached when the truck has sent no position in the last two hours: the plan then has it set off just now. A verdict of unknown is not a yes. Where a driver's assumedRested is true, say that no usable hours are entered and it takes them as fully rested, so it can be later still. Its driving is at one average speed (averageSpeedMph): don't add up its events for the drive that is left. trips.route has that by road, where it is known: truck.milesToNextStop and truck.minutesToNextStop.";
+    return "When each stop is reached, breaks and rests counted: an estimate for an arrival nobody has given, so call it that. Read warnings first: with miles_unknown, progress_estimated, truck_moved, busy_elsewhere, earlier_trip_unplanned or no_driver don't give its times as an arrival. Nor before the first stop is reached when the truck has sent no position in the last two hours: the plan then has it set off just now. A verdict of unknown is not a yes. Where a driver's assumedRested is true, say that there are no usable hours for them and it takes them as fully rested, so it can be later still. With rest_estimated it counts on a rest that nobody has confirmed: say so, and have the driver asked. Its driving is at one average speed (averageSpeedMph): don't add up its events for the drive that is left. trips.route has that by road, where it is known: truck.milesToNextStop and truck.minutesToNextStop.";
   if (id === "attention.list")
-    return "A trip that isn't listed can still be late, so don't say that all the others are on time. trip_late says in basis how it is known. passed: the appointment has gone by, and unless a later ETA was given, minutesLate is only how late it is so far, not when it arrives. eta: the ETA somebody gave is past it. plan: by the hours entered, for whoever may read hours. best_case: even a fully rested driver can't get there in time from where the truck was last known to be, so say that it will be late, by at least minutesLate and often more. best_case needs a position or a stop time from this trip, and an older OllieFMS doesn't have it. A trip that is late because its drivers have to rest is listed as trip_hours_short instead, so read both kinds. What is only likely isn't listed. trips.hoursPlan gives an estimate for one trip: without hours entered it can say late, but not on time.";
+    return "A trip that isn't listed can still be late, so don't say that all the others are on time. trip_late says in basis how it is known. passed: the appointment has gone by, and unless a later ETA was given, minutesLate is only how late it is so far, not when it arrives. eta: the ETA somebody gave is past it. plan: by the hours entered, for whoever may read hours. With hoursEstimated true, a driver's hours were carried on since by what the truck was seen to do: call it an estimate. best_case: even a fully rested driver can't get there in time from where the truck was last known to be, so say that it will be late, by at least minutesLate and often more. best_case needs a position or a stop time from this trip, and an older OllieFMS doesn't have it. A trip that is late because its drivers have to rest is listed as trip_hours_short instead, so read both kinds. What is only likely isn't listed. trips.hoursPlan gives an estimate for one trip: without hours entered it can say late, but not on time.";
   return "";
 };
 

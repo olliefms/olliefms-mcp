@@ -43,6 +43,8 @@ export type Road = {
     estimatedArrival?: string;
     minutesLate?: number;
     assumesRested?: boolean;
+    /** It counts on a time the truck stood parked, which nobody has said was a rest. */
+    restUnconfirmed?: boolean;
   };
 };
 /** What drivers say of a place the trip goes to. */
@@ -257,7 +259,7 @@ export function registerViews(server: McpServer, box: Toolbox, all: boolean): vo
                 road: {
                   ...road,
                   about:
-                    "drivingMinutesLeft is driving alone, from asOf. estimatedArrival is OllieFMS's estimate, with breaks and rests, not the driver's word; assumesRested: no usable hours are entered, so it can be later still. minutesLate is there only when that is late. No estimatedArrival: the stop has an eta still to come, or there is no plan to rely on, or none here: your person may not read it, or the company has switched off hours of service.",
+                    "drivingMinutesLeft is driving alone, from asOf. estimatedArrival is OllieFMS's estimate, with breaks and rests, not the driver's word; assumesRested: there are no usable hours, so it can be later still. restUnconfirmed: it takes a time the truck stood parked for the driver's rest, which nobody has confirmed, so have the driver asked. minutesLate is there only when that is late. No estimatedArrival: the stop has an eta still to come, or there is no plan to rely on, or none here: your person may not read it, or the company has switched off hours of service.",
                 },
               }),
               checkCalls: recent ?? "could not be read",
@@ -449,6 +451,7 @@ async function roadOf(
     nextStop.estimatedArrival = due.arriveAt;
     if (due.lateMinutes > 0) nextStop.minutesLate = due.lateMinutes;
     if (plan?.drivers.some((driver) => driver.assumedRested)) nextStop.assumesRested = true;
+    if (plan?.warnings.some(({ code }) => code === "rest_estimated")) nextStop.restUnconfirmed = true;
   }
   if (Object.keys(nextStop).length > 1) road.nextStop = nextStop;
   return Object.keys(road).length ? road : undefined;
