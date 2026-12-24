@@ -39,7 +39,7 @@ export type Road = {
     milesLeft?: number;
     drivingMinutesLeft?: number;
     asOf?: string;
-    /** By the hours plan, when nobody has given an ETA. */
+    /** By the hours plan, when nobody has given an ETA or the one given has passed. */
     estimatedArrival?: string;
     minutesLate?: number;
     assumesRested?: boolean;
@@ -219,7 +219,15 @@ export function registerViews(server: McpServer, box: Toolbox, all: boolean): vo
               : undefined;
         const road = await roadOf(value, async (i, input) => {
           const operation = ahead[i];
-          const answer = operation && (await box.answer(operation, input, ctx.mcpReq.signal));
+          if (!operation) return undefined;
+          let timer: NodeJS.Timeout | undefined;
+          const enough = new Promise<undefined>((done) => {
+            timer = setTimeout(done, ROAD_WAIT_MS, undefined);
+          });
+          const asked = box.answer(operation, input, ctx.mcpReq.signal);
+          // One that comes too late may fail with nobody waiting.
+          asked.catch(() => {});
+          const answer = await Promise.race([asked, enough]).finally(() => clearTimeout(timer));
           return answer && "kind" in answer && answer.kind === "json" ? answer.value : undefined;
         });
         return shown(
@@ -244,7 +252,7 @@ export function registerViews(server: McpServer, box: Toolbox, all: boolean): vo
                 road: {
                   ...road,
                   about:
-                    "drivingMinutesLeft is driving alone, from asOf. estimatedArrival is OllieFMS's estimate, with breaks and rests, not the driver's word; assumesRested: no usable hours are entered, so it can be later still. What is missing isn't known.",
+                    "drivingMinutesLeft is driving alone, from asOf. estimatedArrival is OllieFMS's estimate, with breaks and rests, not the driver's word; assumesRested: no usable hours are entered, so it can be later still. minutesLate is there only when that is late. No estimatedArrival: the stop has an eta still to come, or there is no plan to rely on or none your person may read.",
                 },
               }),
               checkCalls: recent ?? "could not be read",
@@ -375,6 +383,7 @@ type Route = {
   truck: { recordedAt: string; milesToNextStop: number | null; minutesToNextStop?: number | null } | null;
 };
 type Plan = {
+  plannedAt: string;
   drivers: { assumedRested: boolean }[];
   stops: { tripStopId: string | null; arriveAt: string; lateMinutes: number }[];
   warnings: { code: string }[];
@@ -382,6 +391,11 @@ type Plan = {
 /** With these the plan leaves out part of the way, or guesses where the truck is. */
 const GUESSED =
   /^(miles_unknown|progress_estimated|truck_moved|busy_elsewhere|earlier_trip_unplanned|no_driver)$/;
+
+/** How old a position the server takes for where the truck is now. */
+const FRESH_MS = 2 * 3_600_000;
+/** The page is worth more soon than whole. */
+const ROAD_WAIT_MS = 8_000;
 
 /** What is ahead of a trip under way. The trip is worth showing without it, so what can't be had is left out. */
 async function roadOf(
@@ -413,11 +427,15 @@ async function roadOf(
     if (typeof truck.minutesToNextStop === "number") nextStop.drivingMinutesLeft = truck.minutesToNextStop;
     nextStop.asOf = truck.recordedAt;
   }
-  const due = plan?.warnings.some(({ code }) => GUESSED.test(code))
-    ? undefined
-    : plan?.stops.find((stop) => stop.tripStopId === next.id);
-  // What somebody said comes before what is worked out.
-  if (due && !next.eta) {
+  const planned = Date.parse(plan?.plannedAt ?? "");
+  // Before the first stop, a plan that doesn't know where the truck is has it set off now, and doesn't say so.
+  const placed = reached >= 0 || (seen && planned - Date.parse(seen.position.recordedAt) <= FRESH_MS);
+  const due =
+    !placed || plan?.warnings.some(({ code }) => GUESSED.test(code))
+      ? undefined
+      : plan?.stops.find((stop) => stop.tripStopId === next.id);
+  // What somebody said comes before what is worked out, until it has passed.
+  if (due && !(next.eta && Date.parse(String(next.eta)) >= planned)) {
     nextStop.estimatedArrival = due.arriveAt;
     if (due.lateMinutes > 0) nextStop.minutesLate = due.lateMinutes;
     if (plan?.drivers.some((driver) => driver.assumedRested)) nextStop.assumesRested = true;

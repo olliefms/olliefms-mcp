@@ -261,11 +261,15 @@ function stopItem(stop: Stop, places: Tips[], road: Road = {}): HTMLElement {
     : stop.appointmentStart &&
       `${stop.appointmentKind === "fcfs" ? "First come, first served" : "Appointment"} ${time(stop.appointmentStart)}${stop.appointmentEnd ? ` to ${time(stop.appointmentEnd)}` : ""}`;
   const next = road.nextStop?.id === stop.id ? road.nextStop : undefined;
-  const late = Number(stop.lateMinutes ?? stop.runningLateMinutes ?? next?.minutesLate ?? 0);
+  const late = Number(
+    (next?.estimatedArrival ? next.minutesLate : (stop.lateMinutes ?? stop.runningLateMinutes)) ?? 0,
+  );
   const actual = [
     stop.actualArrival && `Arrived ${time(stop.actualArrival)}`,
     stop.actualDeparture && `Left ${time(stop.actualDeparture)}`,
-    !stop.actualArrival && stop.eta && `Expected ${time(stop.eta)}`,
+    !stop.actualArrival &&
+      stop.eta &&
+      `Expected ${time(stop.eta)}${next?.estimatedArrival ? ", now past" : ""}`,
     next?.milesLeft !== undefined &&
       `${show(Math.round(next.milesLeft), "", place)} miles left${next.asOf && next.asOf !== road.lastSeen?.recordedAt ? ` as of ${when(next.asOf, place)}` : ""}`,
     next?.estimatedArrival && `Estimated ${time(next.estimatedArrival)}`,

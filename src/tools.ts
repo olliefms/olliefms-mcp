@@ -192,15 +192,15 @@ const aboutTablets = ({ id, answerFields }: Operation) =>
 /** The API says this beside the answer's own field, which an agent is not shown. */
 const aboutPlaces = ({ id, answerFields }: Operation) =>
   id === "positions.latest" && answerFields.includes("near")
-    ? "near is a town the truck was in or near at position.recordedAt, up to 50 miles off and perhaps in the next state: say near it, not in it. Null when no town is that close. How far a truck still has to go, and how long that is to drive, is in trips.route of its trip."
+    ? "near is a town the truck was in or near at position.recordedAt, up to 50 miles off and perhaps in the next state: say near it, not in it. Null when no town is that close. How far a truck still has to go, and how long that is to drive, is in trips.route of its trip, where it is known."
     : "";
 
 /** Where the times of a trip come from, which agents have worked out by hand. */
 const aboutTimes = ({ id }: Operation) => {
   if (id === "trips.hoursPlan")
-    return "When each stop is reached, breaks and rests counted: the best there is for an arrival nobody has given. It is an estimate, so say so, and where a driver's assumedRested is true, say that no usable hours are entered and it takes them as fully rested, so it can be later still. Its driving is at one average speed (averageSpeedMph): don't add up its events for the drive that is left. trips.route has that by road, in truck.milesToNextStop and truck.minutesToNextStop.";
+    return "When each stop is reached, breaks and rests counted: an estimate for an arrival nobody has given, so call it that. Read warnings first: with miles_unknown, progress_estimated, truck_moved, busy_elsewhere, earlier_trip_unplanned or no_driver don't give its times as an arrival. Nor before the first stop is reached when the truck has sent no position in the last two hours: the plan then has it set off just now. A verdict of unknown is not a yes. Where a driver's assumedRested is true, say that no usable hours are entered and it takes them as fully rested, so it can be later still. Its driving is at one average speed (averageSpeedMph): don't add up its events for the drive that is left. trips.route has that by road, where it is known: truck.milesToNextStop and truck.minutesToNextStop.";
   if (id === "attention.list")
-    return "Whether a trip can still make its appointments is worked out only when every driver on it has usable hours entered. Without them, a trip is listed as late only once an appointment has passed or an ETA given is late. So don't say that all the other trips are on time: trips.hoursPlan says it for one trip, entered hours or not.";
+    return "Whether a trip can still make its appointments is worked out only when every driver on it has usable hours entered, and only for someone who may read hours. Otherwise a trip is listed as late only once an appointment has passed or an ETA given is late. So don't say that all the other trips are on time: trips.hoursPlan plans one trip, and can say that it is late without hours entered, but not that it is on time.";
   return "";
 };
 

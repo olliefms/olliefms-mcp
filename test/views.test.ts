@@ -123,6 +123,7 @@ const ahead = {
     truck: { recordedAt, milesToNextStop: 1703.8, minutesToNextStop: 1700 },
   },
   "hours-plan": {
+    plannedAt: "2026-12-24T00:25:00.000Z",
     drivers: [{ assumedRested: true }],
     stops: [{ tripStopId: "c", arriveAt: "2026-12-26T12:02:00-07:00", lateMinutes: 3062 }],
     warnings: [{ code: "no_hours" }],
@@ -158,11 +159,29 @@ it("leaves out what it can't know of the road", async () => {
     ),
   ).toEqual({ nextStop: expect.objectContaining({ id: "c", minutesLate: 3062 }) });
   // A plan that guesses where the truck is, or leaves miles out, is no estimate.
-  const guess = { ...ahead["hours-plan"], warnings: [{ code: "progress_estimated" }] };
-  expect((await road({}, { ...ahead, "hours-plan": guess }))?.nextStop?.estimatedArrival).toBeUndefined();
+  for (const code of [
+    "miles_unknown",
+    "progress_estimated",
+    "truck_moved",
+    "busy_elsewhere",
+    "earlier_trip_unplanned",
+    "no_driver",
+  ]) {
+    const guess = { ...ahead["hours-plan"], warnings: [{ code }] };
+    expect(
+      (await road({}, { ...ahead, "hours-plan": guess }))?.nextStop?.estimatedArrival,
+      code,
+    ).toBeUndefined();
+  }
   // Somebody gave an ETA.
   const stops = [{ id: "c", eta: "2026-12-25T09:00:00-07:00" }];
   expect((await road({ stops }, ahead))?.nextStop?.estimatedArrival).toBeUndefined();
+  // One that has passed says nothing any more.
+  const passed = [
+    { id: "a", actualArrival: "x" },
+    { id: "c", eta: "2026-12-23T09:00:00-07:00" },
+  ];
+  expect((await road({ stops: passed }, ahead))?.nextStop?.minutesLate).toBe(3062);
   // The route is still on the leg before.
   const before = { ...ahead.route, legs: [{ stopId: "a", progress: "current" }] };
   expect((await road({}, { ...ahead, route: before }))?.nextStop?.milesLeft).toBeUndefined();
@@ -176,4 +195,16 @@ it("asks for the road only of a trip under way, and only what the person may rea
   const few = new Set([...everyScope].filter((s) => !/positions|hos/.test(s)));
   await showTrip(none, few, underWay, ahead);
   expect(asked).toEqual(["route"]);
+});
+
+it("gives no arrival at the first stop unless it knows where the truck is", async () => {
+  const stops = [{ id: "c" }, { id: "d" }];
+  const arrival = async (latest: object) =>
+    (await showTrip(none, everyScope, { ...underWay, stops }, { ...ahead, latest })).page.road?.nextStop
+      ?.estimatedArrival;
+  const [item] = ahead.latest.items;
+  expect(await arrival(ahead.latest)).toBeDefined();
+  expect(await arrival({ items: [] })).toBeUndefined();
+  const old = { recordedAt: "2026-12-23T22:20:00.000Z" };
+  expect(await arrival({ items: [{ ...item, position: old }] })).toBeUndefined();
 });
