@@ -160,6 +160,17 @@ const aboutLines = ({ lines, answerFields }: Operation) =>
     ? `The lines themselves are long lists of coordinates and are left out; to draw them, name them in "fields" (${lines.join(", ")}) beside the others you need. When attribution isn't null, show it with what you tell of the route. No route here replaces a truck navigator, whoever its provider is: never give it as one to follow. highways, the server's own map of main roads, also knows no low bridges, weight limits or hazmat rules. hazmat not_checked means the freight is hazardous and the road takes no account of it.${answerFields.includes("truck") ? " truck.minutesToNextStop, where there is one, is driving time alone, from truck.recordedAt and not from now, with no breaks, rests or traffic: never give it as an ETA." : ""}`
     : "";
 
+/** What this server leaves out of the company's colors, and how they are chosen. */
+const aboutColors = ({ id, risk, palettes }: Operation) => {
+  if (!palettes.length) return "";
+  const left = `The palettes are dozens of colors worked out from mainColor and menuColor, and are left out${risk === "read" ? `; to paint something with them, name ${palettes.join(" or ")} in "fields"` : ""}.`;
+  if (id === "brand.palettes")
+    return `${left} schemes has menu colors that go with a main color: offer them by name and color. deep is a deep shade of the main color that OllieFMS works out, so its menuColor is null; to choose it, send menuColor null to brand.update, or a menu color set before stays. same is the main color itself, blend and contrast are deep shades of a hue near it or across from it. Where the OllieFMS app has Settings, Appearance, the person can see them there first.`;
+  if (id === "brand.update")
+    return `${left} Colors change every app, page and email of the company, for everyone: set only what the person chose. brand.palettes suggests menu colors and changes nothing.`;
+  return left;
+};
+
 /** A number an agent sends along unasked would stop the server from keeping that number right. */
 const aboutMiles = ({ input, answerFields, risk }: Operation) => {
   // A pay correction on a closed trip is the person's own number.
@@ -263,6 +274,7 @@ const describe = (operation: Operation) =>
     operation.summary.replace(/([^.!?])$/, "$1."),
     operation.description,
     aboutLines(operation),
+    aboutColors(operation),
     aboutMiles(operation),
     aboutHours(operation),
     aboutTablets(operation),
