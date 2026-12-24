@@ -264,6 +264,15 @@ it("shows where the truck of a trip under way is, and that it can't make the nex
   await expect
     .poll(async () => (await ollie.trips.route(trip.id)).truck?.milesToNextStop ?? 0, { timeout: 90_000 })
     .toBeGreaterThan(900);
+  // Nobody entered hours, but no driver could make it.
+  const listed = await owner.callTool({ name: "attention_list", arguments: { kind: "trip_late" } });
+  const { items } = JSON.parse((listed.content[0] as { text: string }).text);
+  expect(items.find((item: { subject: { id: string } }) => item.subject.id === trip.id)?.facts).toMatchObject(
+    {
+      basis: "best_case",
+      minutesLate: expect.any(Number),
+    },
+  );
   const view = await open("show_trip", { id: trip.id });
   await view.getByText(/near Memphis, TN, /).waitFor();
   const stops = view.locator("ol > li");
