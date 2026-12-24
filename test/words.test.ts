@@ -28,6 +28,8 @@ it.each([
   ],
   ["/v1/trips/{id}/route draws it", "trips.route draws it"],
   ["/v1/loads/{id}", "/v1/loads/{id}"],
+  ["https://tms.example.com/v1/events", "https://tms.example.com/v1/events"],
+  ["Ask (/v1/events).", "Ask (events.list)."],
   ["POST /v1/devices/pair", "POST /v1/devices/pair"],
   ["On a trip. Accepts Idempotency-Key.", "On a trip."],
   ["is refused (409 stop-order)", "is refused (409 stop-order)"],

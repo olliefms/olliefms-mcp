@@ -141,10 +141,11 @@ describe("the toolbox", () => {
     expect(about("hos.plan")).not.toContain("Leave recapMinutes");
     // Nobody is asked about parked time. What the server made ready to send goes in whole.
     expect(about("hos.hours.create")).toContain("ifOffDuty or ifOnDuty: that goes in whole");
+    expect(about("hos.hours.create")).toMatch(/every time in rests.*Where parked\.to is null/);
     expect(about("checkCalls.create")).not.toContain("ifOffDuty");
     for (const id of ["hos.hours.create", "hos.available"])
       expect(about(id), id).toContain("restBroken true");
-    expect(about("hos.available")).toContain("don't ask them to");
+    expect(about("hos.available")).toContain("Don't ask them to confirm that");
     // A server from before the estimates has none to explain.
     const { answerFields, ...older } = operation("hos.available");
     const before = { ...older, answerFields: answerFields.filter((name) => name !== "estimate") };
