@@ -131,6 +131,11 @@ describe("the toolbox", () => {
     expect(box(fakeFetch({}).fetch).explainOperation(operation("trips.get"))).not.toContain("palette");
   });
 
+  it("warns that a new account may be let in at once", () => {
+    const { fetch } = fakeFetch({});
+    expect(box(fetch).explainOperation(operation("idp.users.create"))).toContain("may get in at once");
+  });
+
   it("asks for miles to be left to the server, where the server works them out", () => {
     const { fetch } = fakeFetch({});
     const about = (id: string) => box(fetch).explainOperation(operation(id));

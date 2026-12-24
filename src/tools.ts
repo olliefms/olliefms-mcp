@@ -234,6 +234,8 @@ const SOMEBODYS_WORD: Record<string, string> = {
     "This is the driver's own signature, saying that they inspected the equipment. Send only what they told you they found: never answer an item for them. Read the report back, show them the words they sign (me.inspectionForm, statements), and send signedName as they typed it for this report. If no answer comes, send the same again with nothing changed, inspectedAt included: with a new time it is a second report.",
   "me.reviewInspection":
     "This is the driver's own signature. Only after you have told them every defect on the report and whether it is certified as dealt with, shown them the words they sign (me.inspectionForm, statements.review), and they typed their name for it. readAt is when you read the report you told them of: a repair certified after that is one they haven't heard about.",
+  "idp.users.create":
+    "Only for somebody your person named, with the email address they gave and the roles they chose. Where the company has its own sign-in server (idp.companySignIn.get), whoever has that address there may get in at once, with no link or password from here: say so before you ask.",
   "v2Import.import":
     "Only when an owner has seen this very trial run's report (v2Import.getReport, or the file olliefms-v2-export wrote), made its choices, payFrom above all, and said yes to the import. It fills or replaces the company's records and can't be undone.",
   "maintenance.complete":
