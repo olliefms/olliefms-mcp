@@ -9,7 +9,7 @@ export async function startHttp(
   config: Config,
   shelf: SkillShelf,
   log: (line: string) => void = (line) => console.error(line),
-): Promise<{ server: Server; close(): Promise<void> }> {
+): Promise<{ server: Server; close(finishMs?: number): Promise<void> }> {
   const site: Site = servesMany(config) ? new Companies(config, shelf, log) : openSite(config, shelf, log);
 
   async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
@@ -35,8 +35,16 @@ export async function startHttp(
   });
   return {
     server,
-    async close() {
+    /** Takes nothing new, and gives what is running that long to finish. */
+    async close(finishMs = 0) {
       const closed = new Promise<void>((resolve) => server.close(() => resolve()));
+      if (finishMs) {
+        // A connection that falls idle later would otherwise hold it up.
+        const idle = setInterval(() => server.closeIdleConnections(), 100);
+        const enough = new Promise((resolve) => setTimeout(resolve, finishMs).unref());
+        await Promise.race([closed, enough]);
+        clearInterval(idle);
+      }
       await site.close();
       server.closeAllConnections();
       await closed;

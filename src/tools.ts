@@ -50,7 +50,7 @@ export interface FileAccess {
     answer: Answer & { kind: "file" },
   ): Promise<ToolResult>;
   /** Where the person can add a document's pages themselves, if there is such a place. */
-  link?(operation: Operation, input: Record<string, unknown>): { url: string; until: string };
+  link?(operation: Operation, input: Record<string, unknown>): Promise<{ url: string; until: string }>;
   /** The pages of a document to add, or what the person has to do instead. */
   take(
     operation: Operation,

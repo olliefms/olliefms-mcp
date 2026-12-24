@@ -15,6 +15,7 @@ const shelf = await SkillShelf.load();
 /** OllieFMS as two companies, north and south, whose people have the same id. A token names its company. */
 function ollie() {
   const asked: { url: URL; token: string | null }[] = [];
+  const links = new Map<string, string>();
   const state = { down: false, suspended: false, deleted: false, hold: null as Promise<void> | null };
   vi.stubGlobal("fetch", async (input: string | URL, init: RequestInit = {}) => {
     const url = new URL(input);
@@ -27,6 +28,12 @@ function ollie() {
     const tenant = url.hostname.split(".")[0] ?? "";
     if (tenant === "blog") return Response.json({ resource: "https://www.fleets.example/mcp" });
     if (!["north", "south"].includes(tenant)) return new Response(null, { status: 404 });
+    if (url.pathname.startsWith("/v1/agent-links/")) {
+      if (init.method === "PUT") links.set(url.href, JSON.parse(String(init.body)).sealed);
+      const sealed = links.get(url.href);
+      const expiresAt = new Date(Date.now() + 60_000).toISOString();
+      return sealed ? Response.json({ sealed, expiresAt }) : new Response(null, { status: 404 });
+    }
     switch (url.pathname) {
       case "/.well-known/oauth-protected-resource/mcp":
         return Response.json({ resource: `${url.origin}/mcp`, scopes_supported: [`only:${tenant}`] });

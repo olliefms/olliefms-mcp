@@ -1,8 +1,7 @@
 import { expect, it } from "vitest";
 import { keyOf, Subscribers } from "../src/events.js";
-import { FileLinks } from "../src/files.js";
 import { Identities, UnauthenticatedError } from "../src/identity.js";
-import { caller, fakeFetch, operation } from "./fixtures.js";
+import { caller, fakeFetch } from "./fixtures.js";
 
 const me = { id: "p1", displayName: "Dana", kind: "user", scopes: ["x:loads:read"], scopePrefix: "x:" };
 const jwt = (claims: object) => `h.${Buffer.from(JSON.stringify(claims)).toString("base64url")}.s`;
@@ -62,16 +61,6 @@ it("follows events with a subscriber's newest token, and waits when that has exp
   now = 100;
   expect(() => subscribers.current(key)).toThrow(/expired/);
   expect(() => subscribers.current("nobody")).toThrow(/Sign in/);
-});
-
-it("ends a file link with the token behind it", () => {
-  let now = 0;
-  const links = new FileLinks("http://ollie/mcp/files", () => now);
-  const { url } = links.make(caller({ expiresAt: 60_000 }), operation("invoices.pdf"), { id: "1" });
-  const id = url.split("/").pop() ?? "";
-  expect(links.find(id)).not.toBeNull();
-  now = 60_000;
-  expect(links.find(id)).toBeNull();
 });
 
 it("knows what the company has on, and that an older server switches nothing off", async () => {

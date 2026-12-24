@@ -111,6 +111,8 @@ export function forbiddenHere(operation: Operation, options: { credentials: bool
   // Hashes of every piece, and the pieces: a program's work.
   if (id === "v2Import.start" || id === "v2Import.sendPart")
     return "The export is sent by the program that made it, olliefms-v2-export. The skill move-from-v2 has the steps.";
+  // Where this server keeps its links to files (files.ts).
+  if (id.startsWith("agentLinks.")) return "This server uses it for the links to files it hands out.";
   if (id === "system.actions") return "It describes this API to programs.";
   // A person can be made without a password, and sent a link to choose one from the app. With a
   // sign-in server of the company's own they need neither (SOMEBODYS_WORD in tools.ts).

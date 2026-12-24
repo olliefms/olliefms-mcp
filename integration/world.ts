@@ -38,13 +38,17 @@ function proxy(): Promise<Server> {
 export async function startWorld(env: Record<string, string> = {}) {
   const front = await proxy();
   const problems: string[] = [];
-  const mcp = await startHttp(
-    readConfig({ OLLIE_URL: PUBLIC, OLLIE_INTERNAL_URL: INTERNAL, OLLIE_MCP_PORT: String(MCP_PORT), ...env }),
-    await SkillShelf.load(),
-    (line) => problems.push(line),
-  );
+  const copy = async (port: number) =>
+    startHttp(
+      readConfig({ OLLIE_URL: PUBLIC, OLLIE_INTERNAL_URL: INTERNAL, OLLIE_MCP_PORT: String(port), ...env }),
+      await SkillShelf.load(),
+      (line) => problems.push(line),
+    );
+  const mcp = await copy(MCP_PORT);
   return {
     problems,
+    /** Another copy of this server, beside the one the proxy sends people to. */
+    copy,
     async stop() {
       await mcp.close();
       front.closeAllConnections();
