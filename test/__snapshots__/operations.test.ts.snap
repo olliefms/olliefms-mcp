@@ -231,6 +231,7 @@ exports[`the catalog > knows which operations are lasting 1`] = `
   "principals.disable",
   "principals.enable",
   "scaleTickets.void",
+  "settings.features.update",
   "settings.truckTablets.update",
   "settlements.approve",
   "settlements.delete",

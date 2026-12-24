@@ -59,6 +59,10 @@ export class RefusedError extends Error {
       );
     if (code === "company-closed")
       lines.push("Tell the person, and don't try again until they say that the account is back on.");
+    if (code === "feature-off")
+      lines.push(
+        "The company has switched this off for everyone, so it is not about what your person may do. Tell them, and don't try again unless they say that it is back on.",
+      );
     if (retryAfter) lines.push(`Try again after ${retryAfter} seconds.`);
     return lines.join("\n");
   }

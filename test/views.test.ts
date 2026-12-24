@@ -15,6 +15,7 @@ async function showTrip(
   scopes = everyScope,
   trip: object = { tripNumber: "T1", stops: [] },
   ahead: Record<string, object> = {},
+  features: ReadonlySet<string> | null = null,
 ) {
   const fetch = (async (url: string | URL | Request) => {
     const [path = ""] = String(url).split("?");
@@ -38,7 +39,7 @@ async function showTrip(
     } as unknown as McpServer,
     new Toolbox({
       api: new Api("http://ollie", fetch),
-      caller: caller({ scopes }),
+      caller: caller({ scopes, features }),
       knowledge,
       files: { describe: "", hand: async () => ({ content: [] }), take: async () => [] },
       all: false,
@@ -207,4 +208,21 @@ it("gives no arrival at the first stop unless it knows where the truck is", asyn
   expect(await arrival({ items: [] })).toBeUndefined();
   const old = { recordedAt: "2026-12-23T22:20:00.000Z" };
   expect(await arrival({ items: [{ ...item, position: old }] })).toBeUndefined();
+});
+
+it("shows nothing of what the company has switched off", async () => {
+  asked.length = 0;
+  const { page, said } = await showTrip(
+    () => {
+      throw new Error("Tips were asked for");
+    },
+    everyScope,
+    underWay,
+    ahead,
+    new Set(["invoicing"]),
+  );
+  expect(asked.sort()).toEqual(["latest", "route"]);
+  expect(page.tips).toBeUndefined();
+  expect(page.road?.nextStop?.estimatedArrival).toBeUndefined();
+  expect(said).toContain("not available");
 });

@@ -103,8 +103,13 @@ export function registerViews(server: McpServer, box: Toolbox, all: boolean): vo
   const lists = [...operations.values()].filter((o) => o.risk === "read" && o.listed);
   const trip = operations.get("trips.get");
   const calls = operations.get("checkCalls.list");
-  const tips = operations.get("trips.tips");
-  const ahead = ["positions.latest", "trips.route", "trips.hoursPlan"].map((id) => operations.get(id));
+  /** Nothing is shown of what the company has switched off. */
+  const inUse = (id: string) => {
+    const found = operations.get(id);
+    return found && !box.isOff(found) ? found : undefined;
+  };
+  const tips = inUse("trips.tips");
+  const ahead = ["positions.latest", "trips.route", "trips.hoursPlan"].map(inUse);
   const add = operations.get("documents.create");
   if (!lists.length && !trip && !add) return;
 

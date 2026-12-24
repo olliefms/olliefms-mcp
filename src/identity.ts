@@ -10,6 +10,8 @@ export interface Caller {
   scopes: ReadonlySet<string>;
   /** The company's account is closed: only signing in and taking its records out still work. */
   closed: boolean;
+  /** What the company has on, of the features it can switch off. Null from a server that has no such switches. */
+  features: ReadonlySet<string> | null;
   /** The connected program, as the authorization server knows it. */
   client: string;
   /** Epoch milliseconds. */
@@ -38,6 +40,8 @@ type Me = {
   expiresAt?: string | number | null;
   /** From server f07a1b4 on. */
   company?: { status: string };
+  /** From server e409e0b on. */
+  features?: string[];
 };
 
 /** What a JWT says of itself. Only ever read after the server accepted the token. */
@@ -112,6 +116,7 @@ export class Identities {
       name: me.displayName,
       kind: me.kind,
       closed: me.company?.status === "closed",
+      features: me.features ? new Set(me.features) : null,
       scopes: new Set(
         me.scopes.map((s) => (s.startsWith(me.scopePrefix) ? s.slice(me.scopePrefix.length) : s)),
       ),

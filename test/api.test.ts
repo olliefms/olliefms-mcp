@@ -66,6 +66,16 @@ describe("calling an operation", () => {
     );
   });
 
+  it("says that a feature is off for everyone, not for this person", async () => {
+    const { fetch } = fakeFetch({
+      status: 403,
+      body: { type: "https://olliefms.org/problems/feature-off", detail: "Switched off.", feature: "ifta" },
+    });
+    await expect(
+      new Api("http://ollie", fetch).call(operation("loads.get"), { id: "x" }, token),
+    ).rejects.toThrow(/403 feature-off.*not about what your person may do/s);
+  });
+
   it("has an agent stop asking a closed company", async () => {
     const { fetch, asked } = fakeFetch({
       status: 403,

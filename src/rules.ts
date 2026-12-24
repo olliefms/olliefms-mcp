@@ -24,6 +24,8 @@ const LASTING_IDS = new Set([
   // A tablet's way in, and what every tablet, or a truck's, may see and send.
   "devices.createPairingCode",
   "devices.enrol",
+  // What the whole company can do, and what it is still reminded of.
+  "settings.features.update",
   "settings.truckTablets.update",
   "trucks.updateTabletSettings",
   // A driver's word that they know of a change. It can't be taken back, and nobody asks them again.
