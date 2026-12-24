@@ -3,8 +3,9 @@
 Your administrator gives you the address, such as `https://fleet.example.com/mcp`, and a client id if your program
 needs one. You sign in with your own OllieFMS account.
 
-**On olliefms.com** the address is `https://<company>.olliefms.com/mcp`: the one you open OllieFMS at, with `/mcp` after
-it. Claude needs no client id there. For Grok Bot it is `grok-bot`.
+**On olliefms.com** the address is `https://<company>.olliefms.com/mcp`, with your company's name as in the address the
+office opens OllieFMS at. Drivers use it too: leave out the `.driver` in the driver app's address. Claude needs no
+client id there. ChatGPT should need none either, but we haven't tried it. For Grok Bot the client id is `grok-bot`.
 
 **Claude (web, desktop, phone):** Customize, Connectors, add a custom connector. Enter the address. If you were given
 a client id, enter it under the advanced settings, and leave the secret empty. Then connect and sign in.
@@ -37,7 +38,8 @@ program comes from, such as claude.ai. Allow it only if you started this yoursel
 > [connectors](https://docs.grok.com/grok-bot/computer-and-apps) and [MCP](https://docs.grok.com/grok-bot/mcp), read
 > on 23 December 2026.
 
-You need the address and a client id from your administrator.
+You need the address and a client id: from your administrator or, on olliefms.com, from the
+[top of this page](#connect-an-agent).
 
 1. **If your OllieFMS is on a Tailscale network,** open **Connect apps** in Grok, add **Tailscale** and sign in to
    it. Skip this for a server on the internet.
