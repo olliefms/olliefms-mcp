@@ -157,6 +157,16 @@ describe("the toolbox", () => {
     expect(catalog.withheld.has("me.apps")).toBe(false);
   });
 
+  it("says what changing the look of the app does to everybody", () => {
+    const about = (id: string) => box(fakeFetch({}).fetch).explainOperation(operation(id));
+    for (const id of ["brand.themeSet", "brand.themeRemove", "settings.chrome.update"])
+      expect(operation(id).risk, id).toBe("lasting");
+    expect(about("brand.themeSet")).toContain("replaces the whole theme");
+    expect(about("brand.themeRemove")).toContain("its own copies");
+    expect(about("settings.chrome.update")).toContain("for everyone in the company");
+    expect(about("brand.theme")).not.toContain("for everyone");
+  });
+
   it("warns that a new account may be let in at once", () => {
     const { fetch } = fakeFetch({});
     expect(box(fetch).explainOperation(operation("idp.users.create"))).toContain("may get in at once");

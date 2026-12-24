@@ -171,6 +171,17 @@ const aboutColors = ({ id, risk, palettes }: Operation) => {
   return left;
 };
 
+/** What changes the app under the hands of everybody in the company. */
+const aboutLook = ({ id }: Operation) => {
+  if (id === "brand.themeSet")
+    return "It changes the app for everyone in the company, so set only what the person chose. Read brand.theme first. What you send replaces the whole theme, and every file it names has to come along in files again, also one that stays the same: a file you leave out isn't kept. Files in use are public, at the paths brand.theme gives on the OllieFMS address. Without their bytes don't send the theme without them, unless the person agrees to lose the logo, icon or font. Base64 of a file fills this conversation: for anything but small ones, the person can upload the theme in the OllieFMS app, where its Settings, Appearance has that. Colors aren't part of it: brand.update has them.";
+  if (id === "brand.themeRemove")
+    return "It deletes the theme's logo, icon and font files, so the company needs its own copies to set the theme again.";
+  if (id === "settings.chrome.update")
+    return "It changes the menu and bars for everyone in the company. Off gives the OllieFMS app's own. Which module there is, only whoever runs the server can set: with chrome null in settings.chrome.get there is nothing to switch.";
+  return "";
+};
+
 const aboutPictures = ({ id, pictures }: Operation) => {
   const left = pictures.length
     ? `Pictures are left out, each being thousands of letters; to show them on a page, name ${pictures.join(" or ")} in "fields" beside the others you need.`
@@ -292,6 +303,7 @@ const describe = (operation: Operation) =>
     aboutLines(operation),
     aboutColors(operation),
     aboutPictures(operation),
+    aboutLook(operation),
     aboutMiles(operation),
     aboutHours(operation),
     aboutTablets(operation),

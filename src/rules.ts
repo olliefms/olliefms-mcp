@@ -24,6 +24,9 @@ const LASTING_IDS = new Set([
   // A tablet's way in, and what every tablet, or a truck's, may see and send.
   "devices.createPairingCode",
   "devices.enrol",
+  // How the app looks to everybody in the company. A theme takes the place of the last one, whose files are gone.
+  "brand.themeSet",
+  "settings.chrome.update",
   // What the whole company can do, and what it is still reminded of.
   "settings.features.update",
   "settings.truckTablets.update",
