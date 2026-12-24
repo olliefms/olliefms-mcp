@@ -131,6 +131,27 @@ describe("the toolbox", () => {
     expect(box(fakeFetch({}).fetch).explainOperation(operation("trips.get"))).not.toContain("palette");
   });
 
+  it("leaves the icons of a person's apps out unless they are asked for", async () => {
+    const icon = `data:image/png;base64,${"A".repeat(5_900)}`;
+    const apps = Array.from({ length: 30 }, (_, i) => ({
+      name: `App ${i}`,
+      url: "https://a.example/",
+      icon,
+    }));
+    const said = async (body: object, fields?: string[]) =>
+      JSON.stringify(
+        await box(fakeFetch({ body }).fetch).run(operation("me.apps"), fields ? { fields } : {}),
+      );
+    for (const all of [await said({ apps }), await said({ apps }, ["apps"])]) {
+      expect(all).toContain("App 29");
+      expect(all).not.toContain("data:image");
+    }
+    expect(await said({ apps: apps.slice(0, 2) }, ["apps.name", "apps.icon"])).toContain("data:image");
+    expect(await said({ apps: null })).toContain("null");
+    expect(box(fakeFetch({}).fetch).explainOperation(operation("me.apps"))).toContain("name apps.icon");
+    expect(catalog.withheld.has("me.apps")).toBe(false);
+  });
+
   it("warns that a new account may be let in at once", () => {
     const { fetch } = fakeFetch({});
     expect(box(fetch).explainOperation(operation("idp.users.create"))).toContain("may get in at once");

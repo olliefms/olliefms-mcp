@@ -171,6 +171,11 @@ const aboutColors = ({ id, risk, palettes }: Operation) => {
   return left;
 };
 
+const aboutPictures = ({ pictures }: Operation) =>
+  pictures.length
+    ? `Pictures are left out, each being thousands of letters; to show them on a page, name ${pictures.join(" or ")} in "fields" beside the others you need.`
+    : "";
+
 /** A number an agent sends along unasked would stop the server from keeping that number right. */
 const aboutMiles = ({ input, answerFields, risk }: Operation) => {
   // A pay correction on a closed trip is the person's own number.
@@ -281,6 +286,7 @@ const describe = (operation: Operation) =>
     operation.description,
     aboutLines(operation),
     aboutColors(operation),
+    aboutPictures(operation),
     aboutMiles(operation),
     aboutHours(operation),
     aboutTablets(operation),

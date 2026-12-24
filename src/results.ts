@@ -84,7 +84,7 @@ export function jsonResult(
       ? { ...whole, items: pick(whole?.items, wanted) }
       : pick(whole, wanted);
   const inRecord = (line: string) => [...(operation.listed ? ["items"] : []), ...line.split(".")];
-  for (const path of [...operation.lines, ...operation.palettes])
+  for (const path of [...operation.lines, ...operation.palettes, ...operation.pictures])
     if (!asked(path)) value = at(value, inRecord(path), () => undefined);
   const said = JSON.stringify(value);
   if (said.length <= MAX_CHARS) return text(said);
