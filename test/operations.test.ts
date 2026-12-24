@@ -64,6 +64,15 @@ describe("the catalog", () => {
     for (const id of ["instance.tenants.scheduleDeletion", "instance.tenants.cancelDeletion"])
       expect(withCredentials.withheld.get(id), id).toContain("without an agent");
     expect(operation("idp.users.create").input.properties).not.toHaveProperty("password");
+    // Nor who may sign in as anybody in the company. How it is set may be read.
+    const signIn = (verb: string) =>
+      forbiddenHere(
+        { ...operation("idp.users.get"), id: `idp.companySignIn.${verb}` },
+        { credentials: true },
+      );
+    for (const verb of ["set", "remove", "rotateSecret"])
+      expect(signIn(verb), verb).toContain("without an agent");
+    expect(signIn("get")).toBeNull();
     // One nobody has listed yet, from a newer server.
     const code = withCredentials.operations.get("devices.createPairingCode") as Operation;
     const unknown = { ...code, id: "gates.createCode" };
