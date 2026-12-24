@@ -26,6 +26,8 @@ exports[`the catalog > keeps passwords and secrets out of conversations unless t
   "system.actions",
   "tracking.webhookCreate",
   "tracking.webhookRotate",
+  "v2Import.sendPart",
+  "v2Import.start",
   "webhooks.create",
   "webhooks.rotateSecret",
 ]
@@ -161,6 +163,7 @@ exports[`the catalog > knows which operations are change 1`] = `
   "trucks.setRoster",
   "trucks.setTrailers",
   "trucks.update",
+  "v2Import.try",
 ]
 `;
 
@@ -251,6 +254,8 @@ exports[`the catalog > knows which operations are lasting 1`] = `
   "trucks.delete",
   "trucks.updateTabletSettings",
   "users.deleteCredential",
+  "v2Import.discard",
+  "v2Import.import",
   "webhooks.adminDisable",
   "webhooks.delete",
   "webhooks.ping",

@@ -9,8 +9,8 @@ import { asTools } from "./tools.js";
 interface Skill {
   name: string;
   description: string;
-  /** The operations it can't be done without: a caller who may not use them all is not shown it. */
-  needs: string[];
+  /** The operations it can't be done without: a caller who may not use them all is not shown it. Any of a group does. */
+  needs: string[][];
   content: string;
   entry: Awaited<ReturnType<typeof skillEntry>>;
 }
@@ -37,7 +37,10 @@ export class SkillShelf {
         return {
           name,
           description,
-          needs: (metadata?.needs ?? "").split(",").filter(Boolean),
+          needs: (metadata?.needs ?? "")
+            .split(",")
+            .filter(Boolean)
+            .map((group) => group.split("|")),
           content,
           entry,
         };
@@ -47,7 +50,7 @@ export class SkillShelf {
   }
 
   for(operations: { has(id: string): boolean }): Skill[] {
-    return this.skills.filter((s) => s.needs.every((id) => operations.has(id)));
+    return this.skills.filter((s) => s.needs.every((group) => group.some((id) => operations.has(id))));
   }
 }
 

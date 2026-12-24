@@ -32,7 +32,10 @@ it("asks once for everyone, and keeps the answer", async () => {
 
 it("has nobody ask for the whole company's records", async () => {
   const { signIn } = start({
-    body: { ...good.body, scopes_supported: ["x:loads:read", "x:company:export", "company:export"] },
+    body: {
+      ...good.body,
+      scopes_supported: ["x:loads:read", "x:company:export", "company:export", "x:company:import"],
+    },
   });
   expect(await signIn.allScopes()).toEqual(["x:loads:read"]);
 });

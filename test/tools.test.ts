@@ -147,6 +147,7 @@ describe("the toolbox", () => {
     expect(box(fetch).find("load.create")).toContain("Did you mean loads.create");
     expect(box(fetch).find("webhooks.create")).toContain("Do it in the OllieFMS app");
     expect(box(fetch, []).find("loads.create")).toContain("it needs loads:write");
+    expect(box(fetch, []).find("v2Import.try")).toContain("move-from-v2");
     expect(box(fetch).find("loads_create")).toMatchObject({ id: "loads.create" });
   });
 });

@@ -85,7 +85,7 @@ it("has skills that name only operations there are", async () => {
   for (const { name, content, needs } of skills) {
     const named = [...content.matchAll(/`([a-zA-Z]+(?:\.[a-zA-Z]+)+)`/g)].map((m) => m[1] as string);
     expect(
-      [...needs, ...named].filter((id) => !catalog.operations.has(id)),
+      [...needs.flat(), ...named].filter((id) => !catalog.operations.has(id)),
       name,
     ).toEqual([]);
   }
