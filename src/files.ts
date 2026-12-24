@@ -1,4 +1,4 @@
-import { createCipheriv, createDecipheriv, hkdfSync, randomBytes } from "node:crypto";
+import { createCipheriv, createDecipheriv, createHash, hkdfSync, randomBytes } from "node:crypto";
 import type { Api, Upload } from "./api.js";
 import { RefusedError } from "./api.js";
 import { type Caller, type Identities, NotServedError, UnauthenticatedError } from "./identity.js";
@@ -12,13 +12,14 @@ interface Ticket {
   token: string;
   operation: string;
   input: Record<string, unknown>;
-  /** An upload's own key, so sending the form twice files one document, whichever copies of this server take it. */
+  /** Part of an upload's own key, so sending the same form twice files one document. */
   key: string;
 }
 type Opened = Pick<Ticket, "input" | "key"> & { caller: Caller; operation: Operation };
 
 const LIFE_MS = 15 * 60_000;
 const ASK_MS = 15_000;
+const END_MS = 2_000;
 /** What OllieFMS keeps for one link. */
 const SEALED_MAX = 64 * 1024;
 const PER_OWNER = 200;
@@ -136,7 +137,8 @@ export class FileLinks {
   /** It ends by itself soon, so nothing depends on this. */
   async end(secret: string, caller: Caller): Promise<void> {
     if (this.own.delete(secret)) return;
-    await this.ask("DELETE", secret, await caller.token.get()).catch(() => {});
+    // Somebody is waiting to hear that their file is there.
+    await this.ask("DELETE", secret, await caller.token.get(), undefined, END_MS).catch(() => {});
   }
 
   private async fetched(secret: string): Promise<Ticket | null> {
@@ -148,7 +150,14 @@ export class FileLinks {
   }
 
   /** Each can be sent twice and does the same. */
-  private async ask(method: string, secret: string, token?: string, body?: object): Promise<Response> {
+  private async ask(
+    method: string,
+    secret: string,
+    token?: string,
+    body?: object,
+    ms = ASK_MS,
+  ): Promise<Response> {
+    const signal = AbortSignal.timeout(ms);
     for (let left = 1; ; left--) {
       try {
         const answer = await this.fetch(`${this.from.server}/v1/agent-links/${nameOf(secret)}`, {
@@ -159,7 +168,7 @@ export class FileLinks {
             ...(body ? { "content-type": "application/json" } : {}),
           },
           ...(body ? { body: JSON.stringify(body) } : {}),
-          signal: AbortSignal.timeout(ASK_MS),
+          signal,
           redirect: "error",
         });
         if (answer.status < 502 || !left) return answer;
@@ -307,7 +316,16 @@ async function takeUpload(
     if (typeof value !== "string" && value.size)
       files.push({ name: value.name, type: value.type, bytes: value });
   if (!files.length) return say(request, 400, "No file was chosen", "Go back and choose one.");
-  const answer = await api.call(operation, input, caller.token, { files, key });
+  // The same pages again are the same document, whichever copies of this server they reach. Other pages are another:
+  // OllieFMS would answer them with the first one's, and nobody would hear that they were lost.
+  const pages = createHash("sha256").update(key);
+  for (const { bytes } of files)
+    pages.update(
+      createHash("sha256")
+        .update(new Uint8Array(await bytes.arrayBuffer()))
+        .digest(),
+    );
+  const answer = await api.call(operation, input, caller.token, { files, key: pages.digest("hex") });
   await links.end(id, caller);
   const made = answer.kind === "json" ? (answer.value as { id?: string }) : {};
   return say(request, 201, "Uploaded", "You can close this page and tell your assistant it is there.", {

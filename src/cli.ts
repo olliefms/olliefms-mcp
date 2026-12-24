@@ -27,10 +27,10 @@ async function main(command: string | undefined): Promise<void> {
     const { close } = await startHttp(config, await SkillShelf.load());
     console.error(`Serving ${config.url}/mcp on ${config.host}:${config.port}`);
     const stop = () => {
-      // Calls that are running get their answers. An open stream must not keep a stopped container waiting, which
-      // Docker and Cloud Run end after ten seconds.
+      // Calls that are running get their answers, within the ten seconds Docker and Cloud Run give. Streams never end
+      // by themselves, and programs that follow one wait for the next copy, so with them it is quicker.
       setTimeout(() => process.exit(0), 9_000).unref();
-      void close(7_000).then(() => process.exit(0));
+      void close(config.streams ? 2_000 : 7_000).then(() => process.exit(0));
     };
     process.once("SIGTERM", stop);
     process.once("SIGINT", stop);

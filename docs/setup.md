@@ -247,7 +247,8 @@ OLLIE_MCP_WEBHOOKS=off
 Then no request stays open for events: each ends with its answer, a stream is refused at once, and nothing needs to run
 between requests. Whatever goes wrong, a request to `/mcp` is cut after six minutes. The least number of instances can be zero, with the processor on only during requests.
 The most can be more than one: any copy answers any request, with no need to send a program to the same one again. That needs an
-OllieFMS that keeps the links (it has `/v1/agent-links` in its `/openapi.json`). Beside an older one, run one copy at most.
+OllieFMS that keeps the links (it has `/v1/agent-links` in its `/openapi.json`). Beside an older one, run one copy at most, and raise the number only once
+every copy of OllieFMS is on the new version.
 
 - Agents can still follow events, by asking again. A program that follows does so about every ten seconds while it runs,
   so the copy stays awake as long as one does. It carries on from its own place after a sleep.
@@ -296,13 +297,13 @@ All are environment variables. An unknown `OLLIE_MCP_` name stops it from starti
   need](#letting-it-sleep).
 - **Links to files** are kept by OllieFMS, encrypted with a key that is only in the link, so OllieFMS and
   its database can't read them. Whoever has a link can use it until it ends, 15 minutes at most.
-- **Stopping.** Told to stop (`SIGTERM`), it takes no new requests and gives those that are running up to seven seconds to finish.
-  An upload that takes longer is cut off; sent again through the same link, it files one document at most.
+- **Stopping.** Told to stop (`SIGTERM`), it takes no new connections and gives requests that are running up to seven seconds to finish, or two with
+  streams on. An upload that takes longer is cut off. The same file sent again through the same link files one document at most.
 - **Events and links use the person's last token.** When it ends, events wait, and nothing is lost, until the
   program signs in afresh.
 - **Upgrades.** Upgrade OllieFMS first when this guide asks for a newer server. Otherwise upgrade this
   server first, or both together: it reads OllieFMS's operations again every ten minutes, and only a current version
-  knows which new ones to keep from agents. The first OllieFMS with pairing codes for tablets is one such. If your proxy still sends
+  knows which new ones to keep from agents. The first OllieFMS with pairing codes for tablets is one such, and the first with `/v1/agent-links` another. If your proxy still sends
   `/.well-known/oauth-protected-resource/mcp` here, take that out, or nobody can sign in.
 - **Several tenants.** One copy can serve them all: see [Many companies](#many-companies).
 - **A closed company.** When the hosting operator closes a company's account, its people can still connect an agent. The

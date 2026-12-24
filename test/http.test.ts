@@ -1,5 +1,6 @@
+import { once } from "node:events";
 import { createServer, type Server } from "node:http";
-import type { AddressInfo } from "node:net";
+import { type AddressInfo, connect } from "node:net";
 import { expect, it } from "vitest";
 import { readConfig } from "../src/config.js";
 import { startHttp } from "../src/http.js";
@@ -23,6 +24,10 @@ it("gives running calls their answers before it stops, and takes no new ones", a
 
   const call = fetch(`${at}/mcp`, { method: "POST", headers: { authorization: "Bearer t" }, body: "{}" });
   await asked;
+  // Nothing was asked on this one, and nothing may wait for it.
+  const ready = connect((mcp.server.address() as AddressInfo).port, "127.0.0.1").on("error", () => {});
+  await once(ready, "connect");
+  await new Promise((resolve) => setTimeout(resolve, 50));
   const began = Date.now();
   const stopped = mcp.close(5_000);
   await expect(fetch(`${at}/mcp/health`)).rejects.toThrow();
