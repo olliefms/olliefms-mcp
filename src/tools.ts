@@ -171,6 +171,15 @@ const aboutColors = ({ id, risk, palettes }: Operation) => {
   return left;
 };
 
+/** What this server adds to an operation's inputs, and the operation's own. */
+function apart(operation: Operation, given: Record<string, unknown>) {
+  const { [EXTRA.fields]: fields, [EXTRA.key]: key, ...input } = given;
+  // A company's theme has files of its own, which are the server's to read.
+  if (operation.body !== "multipart") return { fields, key, attached: undefined, input };
+  const { [EXTRA.files]: attached, ...rest } = input;
+  return { fields, key, attached, input: rest };
+}
+
 /** What changes the app under the hands of everybody in the company. */
 const aboutLook = ({ id }: Operation) => {
   if (id === "brand.themeSet")
@@ -432,7 +441,7 @@ export class Toolbox {
   async run(operation: Operation, given: Record<string, unknown>, signal?: AbortSignal): Promise<ToolResult> {
     const answer = await this.answer(operation, given, signal);
     if ("content" in answer) return answer;
-    const { [EXTRA.fields]: fields, [EXTRA.key]: _, [EXTRA.files]: __, ...input } = given;
+    const { fields, input } = apart(operation, given);
     if (answer.kind === "file") return this.show(operation, input, answer);
     return jsonResult(operation, answer, fields as string[] | undefined);
   }
@@ -446,12 +455,7 @@ export class Toolbox {
     const { api, caller, files } = this.context;
     const wrong = await this.check(operation, given);
     if (wrong) return wrong;
-    const {
-      [EXTRA.fields]: _,
-      [EXTRA.key]: key,
-      [EXTRA.files]: attached,
-      ...input
-    } = asFilters(operation, given);
+    const { key, attached, input } = apart(operation, asFilters(operation, given));
     if (operation.submission) input.submissionId = submissionOf(caller, operation, input);
     try {
       let uploads: Upload[] | undefined;

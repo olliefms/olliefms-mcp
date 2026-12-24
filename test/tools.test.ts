@@ -167,6 +167,16 @@ describe("the toolbox", () => {
     expect(about("brand.theme")).not.toContain("for everyone");
   });
 
+  it("sends a theme with its files", async () => {
+    const { fetch, asked } = fakeFetch({ body: { available: true, theme: null, updatedAt: null } });
+    const body = {
+      theme: { format: 1, name: "Acme", brand: { logo: "a.png" } },
+      files: { "a.png": "iVBORw0K" },
+    };
+    expect((await box(fetch).run(operation("brand.themeSet"), body)).isError).toBeUndefined();
+    expect(JSON.parse(String(asked[0]?.init.body))).toEqual(body);
+  });
+
   it("warns that a new account may be let in at once", () => {
     const { fetch } = fakeFetch({});
     expect(box(fetch).explainOperation(operation("idp.users.create"))).toContain("may get in at once");
