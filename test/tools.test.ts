@@ -119,12 +119,14 @@ describe("the toolbox", () => {
     for (const id of ["hos.hours.create", "checkCalls.create"])
       expect(about(id), id).toContain("Leave recapMinutes and split out");
     expect(about("hos.plan")).not.toContain("Leave recapMinutes");
-    // What the server made ready to send has them, and goes in whole.
-    expect(about("hos.hours.create")).toContain(
-      "ifOffDuty or ifOnDuty from hos.available, which goes in whole",
-    );
+    // What the server made ready to send has recapMinutes, and goes in whole.
+    expect(about("hos.hours.create")).toContain("ifOffDuty or ifOnDuty, which goes in whole");
     expect(about("checkCalls.create")).not.toContain("ifOffDuty");
     expect(about("hos.available")).toContain("a parked truck doesn't prove that");
+    // A server from before the estimates has none to explain.
+    const { answerFields, ...older } = operation("hos.available");
+    const before = { ...older, answerFields: answerFields.filter((name) => name !== "estimate") };
+    expect(box(fetch).explainOperation(before)).not.toContain("parked");
     expect(about("trips.correctPay")).not.toContain("follows the stops");
   });
 
