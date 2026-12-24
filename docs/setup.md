@@ -310,8 +310,9 @@ All are environment variables. An unknown `OLLIE_MCP_` name stops it from starti
   and one that runs this server on its own computer when it is started again. OllieFMS itself goes by the new switches at once.
 - **Where a company's people sign in.** An agent can read how the company's own sign-in server is set, where
   OllieFMS has that, but not set or remove it, whatever `OLLIE_MCP_CREDENTIAL_TOOLS` says. An administrator
-  does it, as the server's [guide](https://github.com/olliefms/olliefms-server/blob/main/docs/operations/company-sign-in.md) describes. Once it is set, somebody for whom an administrator's agent makes an
+  does it, as the server's [guide](https://github.com/olliefms/olliefms-server/blob/main/docs/operations/company-sign-in.md) describes. Once it is set, somebody for whom an agent makes an
   account may get in with their address there at once, without a link from the app. Agents are told to say so and ask first.
+  An agent of somebody who manages users can also disconnect one person from that server, and is told to ask first.
 - **Looks by the operator's staff.** An administrator's agent can read when the operator looked at how the company is set
   up, who did, and why, from the first OllieFMS that records it. Taking such a look is kept from agents, the operator's own
   included, whatever `OLLIE_MCP_CREDENTIAL_TOOLS` says: it is recorded under the name of the person who took it.

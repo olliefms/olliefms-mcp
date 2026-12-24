@@ -235,7 +235,9 @@ const SOMEBODYS_WORD: Record<string, string> = {
   "me.reviewInspection":
     "This is the driver's own signature. Only after you have told them every defect on the report and whether it is certified as dealt with, shown them the words they sign (me.inspectionForm, statements.review), and they typed their name for it. readAt is when you read the report you told them of: a repair certified after that is one they haven't heard about.",
   "idp.users.create":
-    "Only for somebody your person named, with the email address they gave and the roles they chose. Where the company has its own sign-in server (idp.companySignIn.get), whoever has that address there may get in at once, with no link or password from here: say so before you ask.",
+    "Only for somebody your person named, with the email address they gave and the roles they chose. Where the company has its own sign-in server (idp.companySignIn.get), whoever has that address there may get in at once, with no link or password from here: say so before you ask. If you may not read whether it has one, say that it may be so.",
+  "idp.users.disconnectCompanySignIn":
+    "Only for somebody your person named. Read idp.users.get first, and say before you ask: whoever has that address at the company's sign-in server now may get the account, and somebody with no password or passkey (hasPassword, passkeys) may be locked out until a person sends them a link from the app.",
   "v2Import.import":
     "Only when an owner has seen this very trial run's report (v2Import.getReport, or the file olliefms-v2-export wrote), made its choices, payFrom above all, and said yes to the import. It fills or replaces the company's records and can't be undone.",
   "maintenance.complete":
