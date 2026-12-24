@@ -68,14 +68,11 @@ describe("the catalog", () => {
     expect(operation("settings.supportAccess.list").risk).toBe("read");
     expect(operation("idp.users.create").input.properties).not.toHaveProperty("password");
     // Nor who may sign in as almost anybody in the company. How it is set may be read.
-    const signIn = (verb: string) =>
-      forbiddenHere(
-        { ...operation("idp.users.get"), id: `idp.companySignIn.${verb}` },
-        { credentials: true },
-      );
-    for (const verb of ["set", "remove", "rotateSecret"])
-      expect(signIn(verb), verb).toContain("without an agent");
-    expect(signIn("get")).toBeNull();
+    for (const id of ["idp.companySignIn.set", "idp.companySignIn.remove"])
+      expect(withCredentials.withheld.get(id), id).toContain("without an agent");
+    expect(operation("idp.companySignIn.get").risk).toBe("read");
+    const later = { ...operation("idp.companySignIn.get"), id: "idp.companySignIn.rotateSecret" };
+    expect(forbiddenHere(later, { credentials: true })).toContain("without an agent");
     // One nobody has listed yet, from a newer server.
     const code = withCredentials.operations.get("devices.createPairingCode") as Operation;
     const unknown = { ...code, id: "gates.createCode" };
