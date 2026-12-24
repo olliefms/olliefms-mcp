@@ -97,7 +97,7 @@ gives you a link for a file.
 ## What it can do
 
 What you can do in OllieFMS. If it says you may not do something, your account can't either: an administrator can
-change that. Passwords, secrets, codes for pairing a truck's tablet and mail server settings are kept out of conversations, so those stay in the app. So does choosing where your company's people sign in.
+change that. Passwords, secrets, codes for pairing a truck's tablet and mail server settings are kept out of conversations, so those stay in the app. Agents can't choose where your company's people sign in either.
 
 Its tools come in three kinds, so your program can treat them differently:
 

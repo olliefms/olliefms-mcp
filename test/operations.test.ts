@@ -64,7 +64,7 @@ describe("the catalog", () => {
     for (const id of ["instance.tenants.scheduleDeletion", "instance.tenants.cancelDeletion"])
       expect(withCredentials.withheld.get(id), id).toContain("without an agent");
     expect(operation("idp.users.create").input.properties).not.toHaveProperty("password");
-    // Nor who may sign in as anybody in the company. How it is set may be read.
+    // Nor who may sign in as almost anybody in the company. How it is set may be read.
     const signIn = (verb: string) =>
       forbiddenHere(
         { ...operation("idp.users.get"), id: `idp.companySignIn.${verb}` },

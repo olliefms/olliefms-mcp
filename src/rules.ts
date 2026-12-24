@@ -102,14 +102,15 @@ export function forbiddenHere(operation: Operation, options: { credentials: bool
   // The first step to deleting a whole company, and what holds it off. Reopening one does too (aboutDeletion).
   if (/^instance\.tenants\.\w*deletion$/i.test(id))
     return "Whether and when a company's records are deleted is for the server's operator to settle, without an agent.";
-  // Whoever sets this decides who gets in as anyone in the company, and an agent may be talked into it.
+  // Whoever sets this decides who gets in as almost anyone in the company, and an agent may be talked into it.
   if (/^idp\.companySignIn\.(?!get$)/.test(id))
-    return "Where a company's people sign in is for an administrator to settle, without an agent: whoever runs that sign-in server can sign in as any of them. They do it in the OllieFMS app. idp.companySignIn.get says how it is set now.";
+    return "Where a company's people sign in is for an administrator to settle, without an agent: whoever runs that sign-in server can sign in as almost any of them. The administrator does it themselves; the steps are at https://github.com/olliefms/olliefms-server/blob/main/docs/operations/company-sign-in.md. idp.companySignIn.get says how it is set now.";
   // Hashes of every piece, and the pieces: a program's work.
   if (id === "v2Import.start" || id === "v2Import.sendPart")
     return "The export is sent by the program that made it, olliefms-v2-export. The skill move-from-v2 has the steps.";
   if (id === "system.actions") return "It describes this API to programs.";
-  // A person can be made without a password, and sent a link to choose one from the app.
+  // A person can be made without a password, and sent a link to choose one from the app. With a
+  // sign-in server of the company's own they need neither (SOMEBODYS_WORD in tools.ts).
   if (id === "idp.users.create" && !options.credentials) {
     delete operation.input.properties?.password;
     return null;
