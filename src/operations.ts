@@ -51,6 +51,8 @@ export interface Operation {
   lines: string[];
   /** Where it holds the colors an app is painted with, such as `brand.palette`: dozens that tell an agent nothing. */
   palettes: string[];
+  /** Where it holds a small picture as text, such as `apps.icon`: thousands of letters each. */
+  pictures: string[];
   paged: boolean;
   /** The answer holds its records under `items`. */
   listed: boolean;
@@ -154,18 +156,20 @@ function placesOf(is: (part: Schema) => boolean, schema: Schema, path: string[] 
 }
 /** A GeoJSON line. */
 const isLine = ({ properties: p }: Schema) => Boolean(p?.coordinates && p.type?.enum?.includes("LineString"));
+const isPicture = ({ description }: Schema) => /\bdata:image\//.test(description ?? "");
 const isPalette = ({ properties: p }: Schema) => Boolean(p?.light?.properties?.background && p.dark);
 
 /** What an answer holds: a list's items, or the record itself. */
 function answerOf(
   schema: Schema | undefined,
-): Pick<Operation, "lines" | "palettes" | "paged" | "listed"> & { fields: string[] } {
-  if (!schema) return { fields: [], lines: [], palettes: [], paged: false, listed: false };
+): Pick<Operation, "lines" | "palettes" | "pictures" | "paged" | "listed"> & { fields: string[] } {
+  if (!schema) return { fields: [], lines: [], palettes: [], pictures: [], paged: false, listed: false };
   const items = schema.properties?.items?.items;
   return {
     fields: Object.keys((items ?? schema).properties ?? {}),
     lines: placesOf(isLine, items ?? schema),
     palettes: placesOf(isPalette, items ?? schema),
+    pictures: placesOf(isPicture, items ?? schema),
     paged: schema.properties?.nextCursor !== undefined,
     listed: items !== undefined,
   };
@@ -242,7 +246,7 @@ function compile(
 
   const answerTypes = Object.keys(success?.content ?? {});
   const json = success?.content?.["application/json"]?.schema;
-  const { fields, lines, palettes, paged, listed } = answerOf(json && inline(json, all));
+  const { fields, lines, palettes, pictures, paged, listed } = answerOf(json && inline(json, all));
   const description = raw.description ?? "";
   const operation: Operation = {
     id,
@@ -273,6 +277,7 @@ function compile(
     answerFields: fields,
     lines,
     palettes,
+    pictures,
     paged,
     listed,
     // A key used again would bring back the first report's answer for a corrected one.

@@ -84,7 +84,7 @@ export function jsonResult(
       ? { ...whole, items: pick(whole?.items, wanted) }
       : pick(whole, wanted);
   const inRecord = (line: string) => [...(operation.listed ? ["items"] : []), ...line.split(".")];
-  for (const path of [...operation.lines, ...operation.palettes])
+  for (const path of [...operation.lines, ...operation.palettes, ...operation.pictures])
     if (!asked(path)) value = at(value, inRecord(path), () => undefined);
   const said = JSON.stringify(value);
   if (said.length <= MAX_CHARS) return text(said);
@@ -97,6 +97,27 @@ export function jsonResult(
           ...text(less).content,
           ...text(`The lines were too long to show whole: they have one point in ${nth}, and cut corners.`)
             .content,
+        ],
+      };
+  }
+  const pictures = operation.pictures.filter(asked);
+  if (pictures.length) {
+    const cut = (v: unknown, change: (found: unknown) => unknown) =>
+      pictures.reduce((all, path) => at(all, inRecord(path), change), v);
+    // Room for the name beside each, which the first cut takes out too.
+    let room = MAX_CHARS - JSON.stringify(cut(value, () => undefined)).length;
+    const some = cut(value, (found) => {
+      const size = JSON.stringify(found ?? null).length + 40;
+      if (size > room) return undefined;
+      room -= size;
+      return found;
+    });
+    const fitting = JSON.stringify(some);
+    if (fitting.length <= MAX_CHARS)
+      return {
+        content: [
+          ...text(fitting).content,
+          ...text("Not every picture fits: the rest were left out.").content,
         ],
       };
   }
