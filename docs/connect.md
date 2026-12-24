@@ -3,6 +3,9 @@
 Your administrator gives you the address, such as `https://fleet.example.com/mcp`, and a client id if your program
 needs one. You sign in with your own OllieFMS account.
 
+**On olliefms.com** the address is `https://<company>.olliefms.com/mcp`: the one you open OllieFMS at, with `/mcp` after
+it. Claude needs no client id there. For Grok Bot it is `grok-bot`.
+
 **Claude (web, desktop, phone):** Customize, Connectors, add a custom connector. Enter the address. If you were given
 a client id, enter it under the advanced settings, and leave the secret empty. Then connect and sign in.
 
