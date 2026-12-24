@@ -100,6 +100,27 @@ export function jsonResult(
         ],
       };
   }
+  const pictures = operation.pictures.filter(asked);
+  if (pictures.length) {
+    const cut = (v: unknown, change: (found: unknown) => unknown) =>
+      pictures.reduce((all, path) => at(all, inRecord(path), change), v);
+    // Room for the name beside each, which the first cut takes out too.
+    let room = MAX_CHARS - JSON.stringify(cut(value, () => undefined)).length;
+    const some = cut(value, (found) => {
+      const size = JSON.stringify(found ?? null).length + 40;
+      if (size > room) return undefined;
+      room -= size;
+      return found;
+    });
+    const fitting = JSON.stringify(some);
+    if (fitting.length <= MAX_CHARS)
+      return {
+        content: [
+          ...text(fitting).content,
+          ...text("Not every picture fits: the rest were left out.").content,
+        ],
+      };
+  }
   // A change happened whatever its answer's size, and must not look as if it hadn't.
   if (operation.risk !== "read")
     return text(

@@ -147,6 +147,11 @@ describe("the toolbox", () => {
       expect(all).not.toContain("data:image");
     }
     expect(await said({ apps: apps.slice(0, 2) }, ["apps.name", "apps.icon"])).toContain("data:image");
+    const many = await said({ apps }, ["apps.name", "apps.icon"]);
+    expect(many).toContain("App 29");
+    expect(many.match(/data:image/g)).toHaveLength(9);
+    expect(many).toContain("the rest were left out");
+    expect(operation("me.apps").pictures).toEqual(["apps.icon"]);
     expect(await said({ apps: null })).toContain("null");
     expect(box(fakeFetch({}).fetch).explainOperation(operation("me.apps"))).toContain("name apps.icon");
     expect(catalog.withheld.has("me.apps")).toBe(false);

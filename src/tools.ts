@@ -171,10 +171,15 @@ const aboutColors = ({ id, risk, palettes }: Operation) => {
   return left;
 };
 
-const aboutPictures = ({ pictures }: Operation) =>
-  pictures.length
+const aboutPictures = ({ id, pictures }: Operation) => {
+  const left = pictures.length
     ? `Pictures are left out, each being thousands of letters; to show them on a page, name ${pictures.join(" or ")} in "fields" beside the others you need.`
     : "";
+  // It hangs on how this program was connected, which the person has no reason to think of.
+  if (id === "me.apps")
+    return `${left} null doesn't mean that the person has no apps: this program was connected with a password or passkey, that sign-in has ended, or the company's sign-in server sends no list. Connecting it again through the company's sign-in may bring the list.`;
+  return left;
+};
 
 /** A number an agent sends along unasked would stop the server from keeping that number right. */
 const aboutMiles = ({ input, answerFields, risk }: Operation) => {
