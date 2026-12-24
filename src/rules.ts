@@ -98,7 +98,7 @@ export function forbiddenHere(operation: Operation, options: { credentials: bool
   // The whole company in a few files. A link to one would let whoever holds it take everything, and reading is often
   // let through unasked. Nor is it asked for at sign-in (sign-in.ts).
   if (id.startsWith("export."))
-    return "It is everything the company has on record, which should not pass through an agent. An owner can get it themselves: whoever runs their OllieFMS can say how.";
+    return "It is everything the company has on record, which should not pass through an agent. An owner can get it themselves in the OllieFMS app, under Settings, Export data, or on the page it shows when the account is closed.";
   // The first step to deleting a whole company, and what holds it off. Reopening one does too (aboutDeletion).
   if (/^instance\.tenants\.\w*deletion$/i.test(id))
     return "Whether and when a company's records are deleted is for the server's operator to settle, without an agent.";

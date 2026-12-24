@@ -174,6 +174,16 @@ function answerOf(
 /** Taken while off only when signed before the switch, on a phone with no signal. An agent has nothing of the kind. */
 const SIGNED_BEFORE = new Set(["me.submitInspection", "me.reviewInspection"]);
 
+/** What the server's API gives no words of its own. */
+const SUMMARIES: Record<string, string> = {
+  "events.list": "List what changed: who did it, when, and with which program",
+  "users.listCredentials": "List the passkeys that a person signs in with",
+  "users.deleteCredential": "Remove one of a person's passkeys, so that it no longer signs them in",
+};
+/** For one that a later server adds: "users: delete credential" says more than its name. */
+const spelled = (id: string) =>
+  id.replaceAll(".", ": ").replace(/([a-z])([A-Z])/g, (_, a: string, b: string) => `${a} ${b.toLowerCase()}`);
+
 const firstSentence = (text: string) => text.split(/(?<=\.)\s/)[0] ?? "";
 
 function compile(
@@ -239,7 +249,7 @@ function compile(
     method: method.toUpperCase(),
     path,
     section: raw.tags?.[0] ?? "other",
-    summary: raw.summary ?? firstSentence(description) ?? id,
+    summary: raw.summary || SUMMARIES[id] || firstSentence(description) || spelled(id),
     description,
     scopes: (raw["x-required-scopes"] ?? []).map((s) => (s.startsWith(prefix) ? s.slice(prefix.length) : s)),
     risk: riskOf(id, method),
@@ -268,7 +278,6 @@ function compile(
     // A key used again would bring back the first report's answer for a corrected one.
     repeatable: !submission && named("header").some((p) => p.name.toLowerCase() === "idempotency-key"),
   };
-  if (!operation.summary) operation.summary = id;
   return operation;
 }
 
@@ -277,9 +286,12 @@ export class Catalog {
   readonly operations: ReadonlyMap<string, Operation>;
   /** Left out on purpose, with what to say instead. */
   readonly withheld: ReadonlyMap<string, string>;
+  /** Puts what the server says to programmers in an agent's words. */
+  readonly words: (text: string) => string;
 
   constructor(raw: OpenApi, options: { credentials: boolean }) {
-    const doc = reworded(raw, wordsFor(raw).description);
+    this.words = wordsFor(raw).description;
+    const doc = reworded(raw, this.words);
     const operations = new Map<string, Operation>();
     const withheld = new Map<string, string>();
     for (const [path, item] of Object.entries(doc.paths)) {

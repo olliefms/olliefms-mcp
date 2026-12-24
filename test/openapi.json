@@ -15957,6 +15957,23 @@
         },
         "additionalProperties": false
       },
+      "HosHoursEntered": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/HosHours"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "restBroken": {
+                "type": "boolean",
+                "description": "True when the entry goes on with a rest from an earlier entry (the same start), its clocks are not what that rest would have left, and the driver drove in between, by the truck's positions, a trip stop or an entry on duty. The rest then counts from asOf only"
+              }
+            },
+            "required": ["restBroken"]
+          }
+        ]
+      },
       "HosHours": {
         "type": "object",
         "properties": {
@@ -16182,14 +16199,18 @@
           },
           "unusable": {
             "type": ["string", "null"],
-            "enum": ["none", "too_old", "moved_since", "may_have_rested", null],
-            "description": "Why now is null: none entered; entered on duty over 14 hours ago or at rest over 7 days ago; or a trip stop was reached since a rest was entered; or the truck was parked or not seen for 10 hours or more, and nobody said whether the driver was off duty"
+            "enum": ["none", "too_old", "moved_since", null],
+            "description": "Why now is null: none entered; entered on duty over 14 hours ago or at rest over 7 days ago; or a trip stop was reached since a rest was entered (moved_since); or the truck was out of sight for 10 hours or more and has not had a rest since (too_old)"
           },
           "estimate": {
             "$ref": "#/components/schemas/HosEstimate"
+          },
+          "restBroken": {
+            "type": "boolean",
+            "description": "Of the hours entered. True when the entry goes on with a rest from an earlier entry (the same start), its clocks are not what that rest would have left, and the driver drove in between, by the truck's positions, a trip stop or an entry on duty. The rest then counts from asOf only"
           }
         },
-        "required": ["driver", "entered", "now", "unusable", "estimate"]
+        "required": ["driver", "entered", "now", "unusable", "estimate", "restBroken"]
       },
       "HosHoursLeft": {
         "type": ["object", "null"],
@@ -16258,25 +16279,18 @@
               },
               "counted": {
                 "type": "string",
-                "enum": ["rest", "unconfirmed", "short"],
-                "description": "rest: counted as a 10-hour rest. unconfirmed: long enough for one, but at a stop, or with the truck not seen for part of it: ask the driver. short: under 10 hours, counted as on duty"
+                "enum": ["rest", "short"],
+                "description": "rest: 10 hours or more, counted as a full rest wherever the truck stood. short: under 10 hours, counted as on duty but not driving: the 30-minute break is taken"
               },
               "ifOffDuty": {
                 "$ref": "#/components/schemas/HosHoursReady"
               },
               "ifOnDuty": {
-                "allOf": [
-                  {
-                    "$ref": "#/components/schemas/HosHoursReady"
-                  },
-                  {
-                    "description": "What to enter when the driver was on duty then (and through every one of `rests`)"
-                  }
-                ]
+                "$ref": "#/components/schemas/HosHoursReady"
               }
             },
             "required": ["from", "to", "atStop", "counted", "ifOffDuty", "ifOnDuty"],
-            "description": "The time parked to ask about: the latest of 10 hours or more, else the latest of 30 minutes or more. Null when there is none that would settle the hours: enter them. To confirm or correct it, send ifOffDuty or ifOnDuty, with the driverId, to POST /v1/hos/hours"
+            "description": "The time parked a driver may correct: the latest of 10 hours or more, else the latest of 30 minutes or more. It counts without an answer: don't ask unprompted. To put it right, send ifOffDuty or ifOnDuty, with the driverId, to POST /v1/hos/hours"
           }
         },
         "required": ["seenAt", "rests", "parked"],
@@ -16326,7 +16340,7 @@
           "restingSince",
           "recapMinutes"
         ],
-        "description": "What to enter when the driver was off duty all that time (and through the rests in `rests` before it)"
+        "description": "Hours to enter as they are, with the driverId. ifOffDuty: when the driver was off duty all the time parked (and through the rests in `rests` before it): at rest while still parked; back on duty once it is over, with the rest in its clocks. ifOnDuty: when they were on duty then (and through every one of `rests`)"
       },
       "HosPlan": {
         "type": "object",
@@ -87880,7 +87894,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HosHours"
+                  "$ref": "#/components/schemas/HosHoursEntered"
                 }
               }
             }

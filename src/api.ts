@@ -34,9 +34,24 @@ export class RefusedError extends Error {
     readonly problem: Record<string, unknown>,
     readonly retryAfter: string | null,
     /** The switchable feature the operation itself belongs to. */
-    feature: string | null = null,
+    private readonly feature: string | null = null,
   ) {
     super(RefusedError.describe(operation, status, problem, retryAfter, feature));
+  }
+
+  /** The same, with the routes it names ("POST /v1/accounting/books") as operations. */
+  inWords(words: (text: string) => string): string {
+    const { detail, title, errors, ...more } = this.problem;
+    const say = (value: unknown) => (typeof value === "string" ? words(value) : value);
+    const problem = {
+      ...more,
+      ...(detail !== undefined && { detail: say(detail) }),
+      ...(title !== undefined && { title: say(title) }),
+      ...(errors !== undefined && {
+        errors: Array.isArray(errors) ? errors.map((e) => ({ ...e, message: say(e?.message) })) : errors,
+      }),
+    };
+    return RefusedError.describe(this.operation, this.status, problem, this.retryAfter, this.feature);
   }
 
   private static describe(

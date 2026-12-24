@@ -4,7 +4,8 @@ const METHOD = "(?:GET|POST|PUT|PATCH|DELETE)";
 const PATH = "/v1/[\\w{}/.-]*[\\w}]";
 const ROUTE = new RegExp(`(, )?\\b(${METHOD}(?:(?:, ?|/|\\|| and | or )${METHOD})*)\\s(${PATH})`, "g");
 const GUIDE_ROUTE = new RegExp(`${ROUTE.source}(\\?[^\\s\`),;]*)?`, "g");
-const BARE = new RegExp(PATH, "g");
+/** Not the end of a longer address, which a refusal may quote. */
+const BARE = new RegExp(`(?<![\\w.:-])${PATH}`, "g");
 const plain = (path: string) => path.replaceAll(/\{[^}]*\}/g, "{}");
 
 /**
