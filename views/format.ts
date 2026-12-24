@@ -88,6 +88,14 @@ export function show(value: unknown, column: string, place: Place = {}): string 
     : text;
 }
 
+/** "25 min late", "3 hr 5 min late", "51 hr late". */
+export function lateBy(minutes: number): string {
+  if (minutes < 120) return `${minutes} min late`;
+  const hours = minutes / 60;
+  const rest = minutes % 60;
+  return hours < 10 && rest ? `${Math.floor(hours)} hr ${rest} min late` : `${Math.round(hours)} hr late`;
+}
+
 /** The day a moment fell on, in the zone given or the reader's own. */
 export const day = (value: string, { locale, timeZone }: Place = {}, zone?: string): string =>
   new Date(value).toLocaleDateString(locale, { dateStyle: "medium", timeZone: zone ?? timeZone });

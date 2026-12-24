@@ -5,8 +5,8 @@ import {
   applyHostStyleVariables,
   type McpUiHostContext,
 } from "@modelcontextprotocol/ext-apps";
-import type { Tips, View } from "../src/views.js";
-import { at, compare, day, label, type Place, paper, plain, show, when } from "./format.js";
+import type { Road, Tips, View } from "../src/views.js";
+import { at, compare, day, label, lateBy, type Place, paper, plain, show, when } from "./format.js";
 
 const root = document.getElementById("view") as HTMLElement;
 const app = new App({ name: "OllieFMS", version: "1.0.0" });
@@ -254,17 +254,25 @@ function tipLine(tip: Record<string, unknown>, zone?: string): HTMLElement {
   );
 }
 
-function stopItem(stop: Stop, places: Tips[]): HTMLElement {
+function stopItem(stop: Stop, places: Tips[], road: Road = {}): HTMLElement {
   const time = (v: unknown) => when(String(v), place, stop.timezone ? String(stop.timezone) : undefined);
   const planned = stop.unscheduled
     ? "Appointment not set"
     : stop.appointmentStart &&
       `${stop.appointmentKind === "fcfs" ? "First come, first served" : "Appointment"} ${time(stop.appointmentStart)}${stop.appointmentEnd ? ` to ${time(stop.appointmentEnd)}` : ""}`;
-  const late = Number(stop.lateMinutes ?? stop.runningLateMinutes ?? 0);
+  const next = road.nextStop?.id === stop.id ? road.nextStop : undefined;
+  const late = Number(
+    (next?.estimatedArrival ? next.minutesLate : (stop.lateMinutes ?? stop.runningLateMinutes)) ?? 0,
+  );
   const actual = [
     stop.actualArrival && `Arrived ${time(stop.actualArrival)}`,
     stop.actualDeparture && `Left ${time(stop.actualDeparture)}`,
-    !stop.actualArrival && stop.eta && `Expected ${time(stop.eta)}`,
+    !stop.actualArrival &&
+      stop.eta &&
+      `Expected ${time(stop.eta)}${next?.estimatedArrival ? ", now past" : ""}`,
+    next?.milesLeft !== undefined &&
+      `${show(Math.round(next.milesLeft), "", place)} miles left${next.asOf && next.asOf !== road.lastSeen?.recordedAt ? ` as of ${when(next.asOf, place)}` : ""}`,
+    next?.estimatedArrival && `Estimated ${time(next.estimatedArrival)}`,
   ].filter(Boolean);
   const { city, state, address, driverInstructions, contacts = [] } = stop.facility ?? {};
   const where = [address?.line1, address?.line2, city, [state, address?.postalCode].filter(Boolean).join(" ")]
@@ -291,7 +299,8 @@ function stopItem(stop: Stop, places: Tips[]): HTMLElement {
       { className: "row" },
       planned && el("span", { className: "quiet", textContent: planned }),
       ...actual.map((text) => el("span", { textContent: String(text) })),
-      late > 0 && el("span", { className: "bad", textContent: `${late} min late` }),
+      late > 0 && el("span", { className: "bad", textContent: lateBy(late) }),
+      next?.assumesRested && el("span", { className: "quiet", textContent: "if the driver is rested" }),
     ),
     ...told.map((text) => el("p", { className: "told", textContent: String(text) })),
     contacts.length > 0 &&
@@ -339,7 +348,7 @@ function unconfirmed({ driver, waiting }: Confirmation): HTMLElement | false {
 }
 
 function trip(view: View & { view: "trip" }): Child[] {
-  const { trip: t, calls, tips } = view;
+  const { trip: t, calls, tips, road } = view;
   const status = el("p", { role: "status" });
   const refresh = action("Refresh", status, async () => {
     draw((await call("show_trip", asked)).structuredContent as View);
@@ -347,6 +356,7 @@ function trip(view: View & { view: "trip" }): Child[] {
     root.querySelector<HTMLElement>("header button")?.focus();
   });
   const stops = t.stops as Stop[] | undefined;
+  const seen = road?.lastSeen;
   const from = (t.origin as { facility?: Record<string, string> } | null | undefined)?.facility;
   const facts = (
     [
@@ -355,6 +365,10 @@ function trip(view: View & { view: "trip" }): Child[] {
       ["Trailer", t.trailers],
       ["Loaded miles", miles(t.loadedMiles, t.loadedMilesSource)],
       ["Empty miles", miles(t.deadheadMiles, t.deadheadMilesSource)],
+      [
+        "Last seen",
+        seen && [seen.near && `near ${seen.near}`, when(seen.recordedAt, place)].filter(Boolean).join(", "),
+      ],
       ["Starts from", from && [from.name, from.city, from.state].filter(Boolean).join(", ")],
     ] as const
   )
@@ -379,7 +393,7 @@ function trip(view: View & { view: "trip" }): Child[] {
     ...((t.confirmations ?? []) as Confirmation[]).map(unconfirmed),
     typeof t.notes === "string" && el("p", { textContent: t.notes }),
     stops?.length && el("h2", { textContent: "Stops" }),
-    stops?.length && el("ol", {}, ...stops.map((stop) => stopItem(stop, tips ?? []))),
+    stops?.length && el("ol", {}, ...stops.map((stop) => stopItem(stop, tips ?? [], road))),
     tips === null && el("p", { className: "bad", textContent: "Tips could not be read. Try Refresh." }),
     calls?.length !== 0 && el("h2", { textContent: "Latest check calls" }),
     !calls && el("p", { className: "bad", textContent: "They could not be read. Try Refresh." }),

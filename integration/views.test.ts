@@ -1,6 +1,6 @@
 // The pages shown in a conversation, in a real browser, against a real OllieFMS.
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
-import type { OllieClient } from "@olliefms/sdk";
+import { clientCredentials, createClient, type OllieClient } from "@olliefms/sdk";
 import { build } from "esbuild";
 import { type Browser, chromium, type FrameLocator, type Page } from "playwright";
 import { afterAll, beforeAll, expect, it } from "vitest";
@@ -211,6 +211,96 @@ it("shows a trip with its stops, in each stop's own time", async () => {
   await view.getByRole("button", { name: "Refresh" }).click();
   await view.getByText("Dee Driver has not confirmed: they are no longer on this trip.").waitFor();
   await picture("trip");
+});
+
+it("shows where the truck of a trip under way is, and that it can't make the next stop", async () => {
+  const customer = await ollie.customers.create({ name: `Road ${run}` });
+  const facility = (name: string, city: string, state: string, lat: number, lng: number, timezone: string) =>
+    ollie.facilities.create({
+      name: `${name} ${run}`,
+      address: { line1: "1 Main St", city, state },
+      lat,
+      lng,
+      timezone,
+    });
+  const from = await facility("Mill", "Memphis", "TN", 35.14, -90.05, "America/Chicago");
+  const to = await facility("Store", "Denver", "CO", 39.74, -104.99, "America/Denver");
+  const truck = await ollie.trucks.create({ unitNumber: `R-${run}` });
+  const driver = await ollie.drivers.create({ name: "Rae Road" });
+  const now = Date.now();
+  const inHours = (hours: number) => new Date(now + hours * 3_600_000).toISOString();
+  const load = await ollie.loads.create({
+    customerId: customer.id,
+    stops: [
+      { type: "pickup", facilityId: from.id, appointmentKind: "appointment", appointmentStart: inHours(-1) },
+      { type: "delivery", facilityId: to.id, appointmentKind: "appointment", appointmentStart: inHours(5) },
+    ],
+  });
+  const trip = await ollie.trips.create({
+    truckId: truck.id,
+    driverId: driver.id,
+    stops: (load.stops ?? []).map((s) => ({ loadStopId: s.id })),
+  });
+  await ollie.trips.dispatch(trip.id);
+  const [pickup] = trip.stops ?? [];
+  await ollie.trips.updateStop(trip.id, pickup?.id ?? "", {
+    actualArrival: inHours(-0.1),
+    actualDeparture: inHours(-0.05),
+  });
+  const { scopePrefix } = await ollie.me.get();
+  const { client, clientSecret } = await ollie.idp.clients.create({
+    kind: "service",
+    name: `Telematics ${run}`,
+    scopes: [`${scopePrefix}positions:write`],
+  } as never);
+  const telematics = createClient({
+    baseUrl: PUBLIC,
+    auth: clientCredentials({ server: PUBLIC, clientId: client.clientId, clientSecret: clientSecret ?? "" }),
+  });
+  await telematics.positions.send({
+    positions: [{ truckId: truck.id, recordedAt: inHours(0), lat: 35.15, lng: -90.05 }],
+  });
+  // The road is worked out a moment later.
+  await expect
+    .poll(async () => (await ollie.trips.route(trip.id)).truck?.milesToNextStop ?? 0, { timeout: 90_000 })
+    .toBeGreaterThan(900);
+  const view = await open("show_trip", { id: trip.id });
+  await view.getByText(/near Memphis, TN, /).waitFor();
+  const stops = view.locator("ol > li");
+  await stops
+    .nth(1)
+    .getByText(/^1,\d\d\d miles left$/)
+    .waitFor();
+  await stops
+    .nth(1)
+    .getByText(/^Estimated .* M[SD]T$/)
+    .waitFor();
+  await stops
+    .nth(1)
+    .getByText(/^\d+ hr late$/)
+    .waitFor();
+  await stops.nth(1).getByText("if the driver is rested").waitFor();
+  expect(
+    await stops
+      .nth(0)
+      .getByText(/miles left|Estimated/)
+      .count(),
+  ).toBe(0);
+  await picture("road");
+  // The driver's own word takes its place.
+  await ollie.checkCalls.create(trip.id, { status: "en_route", eta: inHours(30) });
+  await view.getByRole("button", { name: "Refresh" }).click();
+  await stops
+    .nth(1)
+    .getByText(/^Expected /)
+    .waitFor();
+  expect(
+    await stops
+      .nth(1)
+      .getByText(/Estimated|if the driver/)
+      .count(),
+  ).toBe(0);
+  await stops.nth(1).getByText("25 hr late").waitFor();
 });
 
 it("takes a document from the person and files it", async () => {
