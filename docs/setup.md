@@ -213,17 +213,17 @@ able to look those names up and connect to them. A private way there needs `{ten
 `http://{tenant}.ollie.internal:3000`, and OllieFMS has to take those names for the same companies. One fixed internal
 address can't work: OllieFMS tells companies apart by the address it is called at.
 
-**What is kept apart.** Sign-ins, links to files, subscriptions and everything else held in memory are kept for each
+**What is kept apart.** Sign-ins, subscriptions and everything else held in memory are kept for each
 company by itself, and forgotten after an hour without requests. Only the list of OllieFMS's operations and its guide,
 which are public and name no company, are shared when they are the same. Of the eight uploads by link that
-run at once, one company gets at most four. Files sent inside a conversation, up to 20 MB a request, aren't counted.
+run at once in a copy, one company gets at most four. Files sent inside a conversation, up to 20 MB a request, aren't counted.
 Lines in the log name the company's address.
 
 **Running it.**
 
-- Run exactly one copy, for the reason [below](#what-to-know). On Cloud Run and the like, set both the least and the
-  most instances to one, and keep the processor on between requests, or events sent to webhooks stop. To have it stop
-  while nobody calls, see [Letting it sleep](#letting-it-sleep).
+- Run exactly one copy unless streams and webhooks are both off, for the reason [below](#what-to-know). On Cloud Run and
+  the like, set both the least and the most instances to one, and keep the processor on between requests, or events sent to
+  webhooks stop. To have it stop while nobody calls, or run as several copies, see [Letting it sleep](#letting-it-sleep).
 - Let that copy take many requests at once, such as 500. Each program that follows events holds one open for minutes, and
   Cloud Run's usual 80 would soon be taken. Give it memory to match, and watch how much it uses.
 - Limit requests by client address on `/mcp` at the load balancer. Anybody can ask for made-up names under your domain,
@@ -245,11 +245,15 @@ OLLIE_MCP_WEBHOOKS=off
 ```
 
 Then no request stays open for events: each ends with its answer, a stream is refused at once, and nothing needs to run
-between requests. Whatever goes wrong, a request to `/mcp` is cut after six minutes. The least number of instances can be zero, with the processor on only during requests. The most is still one.
+between requests. Whatever goes wrong, a request to `/mcp` is cut after six minutes. The least number of instances can be zero, with the processor on only during requests.
+The most can be more than one: any copy answers any request, with no need to send a program to the same one again. That needs an
+OllieFMS that keeps the links (it has `/v1/agent-links` in its `/openapi.json`). Beside an older one, run one copy at most, and raise the number only once
+every copy of OllieFMS is on the new version.
 
 - Agents can still follow events, by asking again. A program that follows does so about every ten seconds while it runs,
   so the copy stays awake as long as one does. It carries on from its own place after a sleep.
-- Links to files last up to 15 minutes, and end early if the copy stops before that. The agent can make a new one.
+- Links to files last up to 15 minutes, whether the copy that made them still runs or not. Beside an older OllieFMS
+  they end with it, and the agent can make a new one.
 - The first call after a sleep takes longer: it reads OllieFMS's operations and checks the sign-in again.
 - A health check or uptime check on `/mcp/health` wakes it, or keeps it awake.
 
@@ -288,13 +292,18 @@ All are environment variables. An unknown `OLLIE_MCP_` name stops it from starti
   later versions of OllieFMS introduce, such as `positions:read:self`, which shows drivers where
   their own truck is. A person who was signed in before an upgrade gets what it added to their role only after they
   sign out and connect the program again.
-- **Run one copy.** Upload links and event subscriptions are kept in memory. A restart ends open links; programs
-  renew their subscriptions and carry on from where they were.
+- **How many copies.** With streams or webhooks on, run one: subscriptions to events are kept in memory. After a
+  restart programs renew them and carry on from where they were. With both off, run [as many as you
+  need](#letting-it-sleep).
+- **Links to files** are kept by OllieFMS, encrypted with a key that is only in the link, so OllieFMS and
+  its database can't read them. Whoever has a link can use it until it ends, 15 minutes at most.
+- **Stopping.** Told to stop (`SIGTERM`), it takes no new connections and gives requests that are running up to seven seconds to finish, or two with
+  streams on. An upload that takes longer is cut off. The same file sent again through the same link files one document at most.
 - **Events and links use the person's last token.** When it ends, events wait, and nothing is lost, until the
   program signs in afresh.
 - **Upgrades.** Upgrade OllieFMS first when this guide asks for a newer server. Otherwise upgrade this
   server first, or both together: it reads OllieFMS's operations again every ten minutes, and only a current version
-  knows which new ones to keep from agents. The first OllieFMS with pairing codes for tablets is one such. If your proxy still sends
+  knows which new ones to keep from agents. The first OllieFMS with pairing codes for tablets is one such, and the first with `/v1/agent-links` another. If your proxy still sends
   `/.well-known/oauth-protected-resource/mcp` here, take that out, or nobody can sign in.
 - **Several tenants.** One copy can serve them all: see [Many companies](#many-companies).
 - **A closed company.** When the hosting operator closes a company's account, its people can still connect an agent. The

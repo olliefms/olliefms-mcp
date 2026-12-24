@@ -36,7 +36,7 @@ function linkedFiles(links: FileLinks, caller: Caller): FileAccess {
       "The pages in order, each a PDF or a photo as base64. Leave it out to get a link where the person can add the file themselves, or where you can POST it (multipart, field `page`).",
     async hand(operation, input, answer) {
       await answer.response.body?.cancel();
-      const { url, until } = links.make(caller, operation, input);
+      const { url, until } = await links.make(caller, operation, input);
       return {
         content: [
           {
@@ -63,7 +63,7 @@ function linkedFiles(links: FileLinks, caller: Caller): FileAccess {
           const bytes = Buffer.from(f.base64 ?? "", "base64");
           return { name: f.name ?? `page-${i + 1}`, type: "", bytes: new Blob([bytes]) };
         });
-      const { url, until } = links.make(caller, operation, input);
+      const { url, until } = await links.make(caller, operation, input);
       return text(
         `Nothing is added yet. The file can be uploaded at ${url} until ${until}: give the person that link, or POST the file to it yourself. The document's details are kept with the link.`,
       );
@@ -93,7 +93,13 @@ export function openSite(
   const library = new Library(config.internalUrl, config, undefined, undefined, shared.editions);
   const identities = new Identities(config.internalUrl);
   const subscribers = new Subscribers();
-  const links = new FileLinks(`${config.url}/mcp/files`, undefined, shared.uploadsMax);
+  const links = new FileLinks({
+    url: `${config.url}/mcp/files`,
+    server: config.internalUrl,
+    identities,
+    operation: async (id) => (await library.open()).catalog.operations.get(id),
+    uploadsMax: shared.uploadsMax,
+  });
   const events = new Events({
     api,
     library,
@@ -121,7 +127,7 @@ export function openSite(
         new ResourceTemplate("olliefms-file://{id}", { list: undefined }),
         { description: "A file a tool answered with, for as long as its link lasts" },
         async (uri, { id }) => {
-          const ticket = links.find(String(id));
+          const ticket = await links.find(String(id));
           if (ticket?.caller.id !== caller.id || ticket.operation.answer !== "file")
             throw new Error("That link has ended: ask for the file again");
           const answer = await api.call(ticket.operation, ticket.input, caller.token);

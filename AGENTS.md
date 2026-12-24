@@ -34,7 +34,7 @@ with the caller's own token.
 | `src/api.ts` | One call: inputs, idempotency, retries, refusals in words |
 | `src/tools.ts`, `results.ts` | The tools an agent sees |
 | `src/views.ts`, `views/` | Pages shown in the conversation (MCP Apps), built into `dist/view.html` |
-| `src/files.ts` | Upload and download links |
+| `src/files.ts` | Upload and download links, kept by the server under `/v1/agent-links`, sealed. Nothing a request needs later may be kept in memory only, but for streams and webhooks |
 | `src/events.ts` | The events extension: record changes and notifications |
 | `src/skills.ts`, `skills/` | The skills extension, with prompts and a tool for programs without it |
 | `src/site.ts` | What answers at one address, and all it remembers of the people there |

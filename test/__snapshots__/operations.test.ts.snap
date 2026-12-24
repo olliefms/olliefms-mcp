@@ -2,6 +2,8 @@
 
 exports[`the catalog > keeps passwords and secrets out of conversations unless told otherwise 1`] = `
 [
+  "agentLinks.end",
+  "agentLinks.keep",
   "devices.createPairingCode",
   "devices.enrol",
   "devices.rotateSecret",

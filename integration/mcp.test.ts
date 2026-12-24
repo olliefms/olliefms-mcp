@@ -608,6 +608,41 @@ describe("documents", () => {
     expect((await fetch(link)).status).toBe(404);
   });
 
+  it("opens a link on another copy of this server, and files a document sent to both once", async () => {
+    const other = await world.copy(3101);
+    try {
+      const asked = await use(owner, "make_change", { operation: "documents.create", input: input() });
+      const link = /http\S+/.exec(asked.text)?.[0] ?? "";
+      const there = link.replace(PUBLIC, "http://localhost:3101");
+      const send = (to: string, bytes = PNG, type = "image/png") => {
+        const form = new FormData();
+        form.append("page", new Blob([bytes], { type }), "page");
+        return fetch(to, { method: "POST", body: form });
+      };
+      const [one, two] = await Promise.all([send(link), send(there)]);
+      const made = await Promise.all([one, two].filter((r) => r.status === 201).map((r) => r.json()));
+      expect(made.length).toBeGreaterThan(0);
+      expect(new Set(made.map((m) => (m as { id: string }).id)).size).toBe(1);
+      expect((await fetch(there)).status).toBe(404);
+
+      // Different files at once are two documents, and none is lost.
+      const again = await use(owner, "make_change", { operation: "documents.create", input: input() });
+      const next = /http\S+/.exec(again.text)?.[0] ?? "";
+      const PDF = Buffer.from("%PDF-1.4\n%%EOF\n");
+      const files = await Promise.all([
+        send(next),
+        send(next.replace(PUBLIC, "http://localhost:3101"), PDF, "application/pdf"),
+      ]);
+      const ids = await Promise.all(
+        files.filter((r) => r.status === 201).map(async (r) => ((await r.json()) as { id: string }).id),
+      );
+      expect(new Set(ids).size).toBe(ids.length);
+      expect(files.every((r) => [201, 404].includes(r.status))).toBe(true);
+    } finally {
+      await other.close();
+    }
+  });
+
   it("hands over a PDF by link", async () => {
     const answer = await use(owner, "read_data", {
       operation: "ifta.returns.pdf",
