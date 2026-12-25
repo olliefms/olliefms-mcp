@@ -167,6 +167,15 @@ describe("the toolbox", () => {
     expect(about("brand.theme")).not.toContain("for everyone");
   });
 
+  it("has a person speak for a driver's days away", () => {
+    const about = (id: string) => box(fakeFetch({}).fetch).explainOperation(operation(id));
+    expect(operation("drivers.daysAway.correct").risk).toBe("lasting");
+    expect(about("drivers.daysAway.correct")).toContain("never confirm days only so that");
+    for (const level of ["settings", "terminals", "drivers"])
+      expect(about(`${level}.perDiem.put`), level).toContain("send every field of own that stays and isn't null");
+    expect(about("settings.perDiem.get")).not.toContain("send every field");
+  });
+
   it("sends a theme with its files", async () => {
     const { fetch, asked } = fakeFetch({ body: { available: true, theme: null, updatedAt: null } });
     const body = {
