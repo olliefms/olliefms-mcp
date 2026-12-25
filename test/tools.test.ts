@@ -177,6 +177,7 @@ describe("the toolbox", () => {
       );
     for (const id of ["drivers.daysAway.list", "drivers.daysAway.pdf"])
       expect(about(id), id).toContain("driverProfileId in me.get");
+    expect(about("drivers.daysAway.list")).toContain("say that it wasn't counted");
     expect(about("settings.perDiem.get")).not.toContain("send every field");
   });
 

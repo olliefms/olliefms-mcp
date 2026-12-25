@@ -186,7 +186,7 @@ const aboutPerDiem = ({ id }: Operation) => {
   const own = "For the days of the person you act for, id is driverProfileId in me.get.";
   if (id === "drivers.daysAway.pdf") return own;
   if (id === "drivers.daysAway.list")
-    return `${own} Where a driver rested is private. A day with needsReview true isn't certain, so don't give it as settled. No days can also mean that nobody at the company is paid per diem, or that the driver's home place isn't set.`;
+    return `${own} Where a driver rested is private. A day with needsReview true isn't certain, so don't give it as settled. counted has the dates that were counted. Within them, a day that isn't listed means that no night away was found. One can be missed, such as on a trip with no locations or stop times, so if the driver says they were away, go by that and offer to have it corrected. Of any other day that isn't listed say that it wasn't counted, not that they were home. A listed day whose counts is null was corrected to not away.`;
   return "";
 };
 
@@ -279,7 +279,7 @@ const SOMEBODYS_WORD: Record<string, string> = {
   "idp.users.disconnectCompanySignIn":
     "Only for somebody your person named. Read idp.users.get first, and say before you ask: whoever has that address at the company's sign-in server now may get the account, and somebody with no password or passkey (hasPassword, passkeys) may be locked out until a person sends them a link from the app.",
   "drivers.daysAway.correct":
-    "These days are the record behind tax-free pay. Send only what the person, or the driver through them, said of those very days, and their own reason. as_found also confirms them: first tell the person each day with what it was found as and where it ended, and never confirm days only so that a statement can be approved. Confirm only days that need review, in a call of their own where others lie between, or an earlier correction loses its reason. Where one found as leaving or returning needs review, ask which day the driver really left or got home: a day away that isn't listed at all is added here too, with leaving, full or returning.",
+    "These days are the record behind tax-free pay. Send only what the person, or the driver through them, said of those very days, and their own reason. as_found also confirms them: first tell the person each day with what it was found as and where it ended, and never confirm days only so that a statement can be approved. Confirm only days that need review. Where one found as leaving or returning needs review, ask which day the driver really left or got home: a day away that isn't listed at all is added here too, with leaving, full or returning.",
   "v2Import.import":
     "Only when an owner has seen this very trial run's report (v2Import.getReport, or the file olliefms-v2-export wrote), made its choices, payFrom above all, and said yes to the import. It fills or replaces the company's records and can't be undone.",
   "maintenance.complete":

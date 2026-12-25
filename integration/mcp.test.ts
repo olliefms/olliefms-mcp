@@ -755,6 +755,8 @@ it("sets a driver's per diem, and records and shows their days away", async () =
   expect(added.failed, added.text).toBe(false);
   const listed = await ask(driver, "read_data", "drivers.daysAway.list", { id, from: day, to: day });
   expect(listed.json().items).toMatchObject([{ day, counts: "full", correction: { reason: said.reason } }]);
+  // The driver has no home place, so nothing can be counted, and the answer says so.
+  expect(listed.json().counted).toEqual([]);
   const year = Number(day.slice(0, 4));
   const pdf = await ask(driver, "read_data", "drivers.daysAway.pdf", { id, year });
   expect(pdf.text, pdf.text).toContain("application/pdf");
