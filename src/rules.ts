@@ -37,6 +37,8 @@ const LASTING_IDS = new Set([
   // A driver's signature, and the carrier's certification on the reports that name the defect.
   "me.reviewInspection",
   "maintenance.complete",
+  // What a driver is paid tax-free for, and the record the tax office asks for.
+  "drivers.daysAway.correct",
   // All of a company's records at once. It can't be undone.
   "v2Import.import",
   "webhooks.retryDelivery",
