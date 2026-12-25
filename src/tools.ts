@@ -182,9 +182,11 @@ function apart(operation: Operation, given: Record<string, unknown>) {
 
 const aboutPerDiem = ({ id }: Operation) => {
   if (/\.perDiem\.put$/.test(id))
-    return "Set only what the person chose. It replaces the terms at this level whole: read them first (the same name with get) and send every field of own that stays and isn't null, or it falls back to the level above. It reaches every day and trip not yet on an approved statement, so to change an amount from a new pay period on, the old period's statements are approved first. Only company drivers are paid it. Whether per diem may take the place of part of the wages is a question for their accountant: the tax office can treat it as wages.";
+    return "Set only what the person chose. It replaces the terms at this level whole: read them first (the same name with get) and send every field of own that stays and isn't null, or it falls back to the level above. startsOn is the exception: while per diem is on, leaving it out keeps it, and when switching it on, send one only if the person named a first day, or days gone by are paid too. Left out then, it starts today. It reaches every day and trip not yet on an approved statement, so to change an amount from a new pay period on, the old period's statements are approved first. Only company drivers are paid it. Whether per diem may take the place of part of the wages is a question for their accountant: the tax office can treat it as wages.";
+  const own = "For the days of the person you act for, id is driverProfileId in me.get.";
+  if (id === "drivers.daysAway.pdf") return own;
   if (id === "drivers.daysAway.list")
-    return "Where a driver rested is private. A day with needsReview true isn't certain, so don't give it as settled. No days can also mean that nobody at the company is paid per diem, or that the driver's home place isn't set.";
+    return `${own} Where a driver rested is private. A day with needsReview true isn't certain, so don't give it as settled. No days can also mean that nobody at the company is paid per diem, or that the driver's home place isn't set.`;
   return "";
 };
 
@@ -277,7 +279,7 @@ const SOMEBODYS_WORD: Record<string, string> = {
   "idp.users.disconnectCompanySignIn":
     "Only for somebody your person named. Read idp.users.get first, and say before you ask: whoever has that address at the company's sign-in server now may get the account, and somebody with no password or passkey (hasPassword, passkeys) may be locked out until a person sends them a link from the app.",
   "drivers.daysAway.correct":
-    "These days are the record behind tax-free pay. Send only what the person, or the driver through them, said of those very days, and their own reason. as_found also confirms them: first tell the person each day with what it was found as and where it ended, and never confirm days only so that a statement can be approved. For days before a gap in the locations, ask which day the driver left or got home.",
+    "These days are the record behind tax-free pay. Send only what the person, or the driver through them, said of those very days, and their own reason. as_found also confirms them: first tell the person each day with what it was found as and where it ended, and never confirm days only so that a statement can be approved. Confirm only days that need review, in a call of their own where others lie between, or an earlier correction loses its reason. Where one found as leaving or returning needs review, ask which day the driver really left or got home: a day away that isn't listed at all is added here too, with leaving, full or returning.",
   "v2Import.import":
     "Only when an owner has seen this very trial run's report (v2Import.getReport, or the file olliefms-v2-export wrote), made its choices, payFrom above all, and said yes to the import. It fills or replaces the company's records and can't be undone.",
   "maintenance.complete":

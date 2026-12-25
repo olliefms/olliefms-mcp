@@ -738,6 +738,29 @@ describe("events", () => {
   });
 });
 
+it("sets a driver's per diem, and records and shows their days away", async () => {
+  const ask = (who: Client, tool: string, operation: string, input: object) =>
+    use(who, tool, { operation, input });
+  const id = (await use(driver, "read_data", { operation: "me.get", input: {} })).json().driverProfileId;
+  const terms = { id, method: "per_day", dailyAmount: 80, homeMiles: null };
+  const set = await ask(owner, "make_change", "drivers.perDiem.put", terms);
+  expect(set.failed, set.text).toBe(false);
+  const { own } = (await ask(owner, "read_data", "drivers.perDiem.get", { id })).json();
+  expect(own).toMatchObject({ method: "per_day", dailyAmount: 80, homeMiles: null });
+
+  const day = new Date(Date.now() - 5 * 86_400_000).toISOString().slice(0, 10);
+  const said = { id, from: day, to: day, counts: "full", reason: "Slept at the receiver" };
+  expect((await ask(owner, "make_change", "drivers.daysAway.correct", said)).failed).toBe(true);
+  const added = await ask(owner, "make_lasting_change", "drivers.daysAway.correct", said);
+  expect(added.failed, added.text).toBe(false);
+  const listed = await ask(driver, "read_data", "drivers.daysAway.list", { id, from: day, to: day });
+  expect(listed.json().items).toMatchObject([{ day, counts: "full", correction: { reason: said.reason } }]);
+  const year = Number(day.slice(0, 4));
+  const pdf = await ask(driver, "read_data", "drivers.daysAway.pdf", { id, year });
+  expect(pdf.text, pdf.text).toContain("application/pdf");
+  expect((await ask(owner, "make_change", "drivers.perDiem.put", { id, method: "none" })).failed).toBe(false);
+});
+
 it("leaves alone what the company has switched off", async () => {
   const said = await use(owner, "make_lasting_change", {
     operation: "settings.features.update",

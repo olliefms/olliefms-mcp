@@ -172,7 +172,11 @@ describe("the toolbox", () => {
     expect(operation("drivers.daysAway.correct").risk).toBe("lasting");
     expect(about("drivers.daysAway.correct")).toContain("never confirm days only so that");
     for (const level of ["settings", "terminals", "drivers"])
-      expect(about(`${level}.perDiem.put`), level).toContain("send every field of own that stays and isn't null");
+      expect(about(`${level}.perDiem.put`), level).toContain(
+        "send every field of own that stays and isn't null",
+      );
+    for (const id of ["drivers.daysAway.list", "drivers.daysAway.pdf"])
+      expect(about(id), id).toContain("driverProfileId in me.get");
     expect(about("settings.perDiem.get")).not.toContain("send every field");
   });
 
