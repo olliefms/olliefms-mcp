@@ -194,6 +194,36 @@ describe("the toolbox", () => {
     expect(about("fleets.addMembers")).toContain("would leave another fleet");
   });
 
+  it("leaves bonuses to a person", async () => {
+    const about = (id: string) => box(fakeFetch({}).fetch).explainOperation(operation(id));
+    expect(operation("bonusPrograms.preview").risk).toBe("read");
+    for (const id of [
+      "bonusPrograms.create",
+      "bonusPrograms.update",
+      "bonusAwards.decide",
+      "bonusAwards.keep",
+    ])
+      expect(operation(id).risk, id).toBe("lasting");
+    expect(about("bonusPrograms.update")).toContain("rules replaces them whole");
+    expect(about("bonusPrograms.create")).toContain("only company drivers");
+    expect(about("safetyRecords.update")).toContain("only as the person says it");
+    expect(about("drivers.bonuses")).toContain("driverProfileId in me.get");
+    const body = {
+      type: "https://olliefms.org/problems/bonus-changed",
+      status: 409,
+      changed: [{ item: 0, amount: 9 }],
+    };
+    const item = { programId: crypto.randomUUID(), driverId: crypto.randomUUID(), key: "2026-Q4", seen: 10 };
+    const { content } = await box(fakeFetch({ status: 409, body }).fetch).run(
+      operation("bonusAwards.decide"),
+      {
+        decision: "approved",
+        items: [item],
+      },
+    );
+    expect(JSON.stringify(content)).toContain("never just send the new amount");
+  });
+
   it("has a person say how many days a driver missed", async () => {
     const guard = "send only what they say";
     const refused = async (more: object) => {

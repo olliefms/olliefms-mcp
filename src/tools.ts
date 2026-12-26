@@ -233,6 +233,40 @@ const aboutMinimumPay = ({ id }: Operation) => {
   return said.join(" ");
 };
 
+const BONUS_SEEN =
+  "seen is the amount the person was shown when they decided. When it is refused as bonus-changed, never just send the new amount: show it to them, with what changed, and let them decide again.";
+
+const BONUS_WHO =
+  "Unless who.classifications says otherwise only company drivers are in it, even when driverIds or fleetIds name others: they are left out without a word. null there means any.";
+const BONUS_PROMISE =
+  "Drivers in it see its rules and description once it has begun, so it is a promise of pay. Read the rules back to the person in plain words, with an example in dollars, before you send them, and offer to try them first with bonusPrograms.preview. A rate by the mile is in dollars: 2 cents is 0.02. Never make a bonus depend on not reporting an injury, an accident or a defect: that can be against federal rules.";
+
+const aboutBonuses = ({ id }: Operation) => {
+  switch (id) {
+    case "bonusPrograms.preview":
+      return BONUS_WHO;
+    case "bonusPrograms.update":
+      return `rules replaces them whole, and what is left out goes back to its default, musts and maxAmount included: read bonusPrograms.get first and send all of next.rules where there is one, otherwise all of rules, with the change. Drivers don't see new rules before they count, so somebody has to tell them. ${BONUS_WHO} ${BONUS_PROMISE}`;
+    case "bonusPrograms.create":
+      return `${BONUS_WHO} ${BONUS_PROMISE}`;
+    case "bonusAwards.undo":
+      return "Only when the person says so, with their reason. The approval was told to the driver and this isn't: say so, so that somebody tells them.";
+    case "bonusAwards.decide":
+      return `It is the person's decision, bonus by bonus: show them each driver, amount and what it was for first. Approving tells the driver at once and puts it on their next pay statement. A reason is read by the driver, so give the person's own. ${BONUS_SEEN}`;
+    case "bonusAwards.keep":
+      return `Only when the person, told what the bonus came to then and comes to now, says that the decision stands. ${BONUS_SEEN}`;
+    case "trips.excuseForBonus":
+      return "Only when the person says that the driver couldn't help it, and why. The driver reads the reason.";
+    case "drivers.bonuses":
+      return "For the bonuses of the person you act for, id is driverProfileId in me.get. soFar is as things stand and can still change: it isn't paid until the office approves it.";
+    case "safetyRecords.create":
+    case "safetyRecords.update":
+      return "It goes on the driver's record. finding is the company's judgement and can earn the driver a bonus or cost them one, and until there is one the bonus waits: send one only as the person says it, and leave it out until then.";
+    default:
+      return "";
+  }
+};
+
 /** What a refusal asks for that only a person can say. An agent could take it for its own to send. */
 const forAPerson = (operation: Operation, input: Record<string, unknown>, { problem }: RefusedError) => {
   if (
@@ -242,6 +276,7 @@ const forAPerson = (operation: Operation, input: Record<string, unknown>, { prob
   )
     return TAX_RISK;
   if (String(problem.type).endsWith("/minimum-pay-review") && !problem.rateMissing) return DAYS_MISSED;
+  if (String(problem.type).endsWith("/bonus-changed")) return BONUS_SEEN;
   return null;
 };
 
@@ -395,6 +430,7 @@ const describe = (operation: Operation) =>
     aboutHours(operation),
     aboutTablets(operation),
     aboutPlaces(operation),
+    aboutBonuses(operation),
     aboutFleets(operation),
     aboutTimes(operation),
     aboutDeletion(operation),

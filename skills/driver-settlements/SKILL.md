@@ -7,7 +7,8 @@ metadata:
 
 # Driver settlements
 
-1. `settlements.run` drafts a statement for every driver with something to settle, for the period that last ended. It answers what it made and whom it `skipped`, and why.
+1. Where `bonusAwards.review` may be used, read it first: a bonus approved after a statement waits for the next one. The skill `driver-bonuses` has how to go through them.
+   `settlements.run` drafts a statement for every driver with something to settle, for the period that last ended. It answers what it made and whom it `skipped`, and why.
 2. Read each draft (`settlements.get`):
    - A line whose `amount` is null can't be worked out yet: a rate or the miles are missing on that trip.
    - A trip cancelled after dispatch has no empty miles until somebody enters them, and the statement can't be approved before that. Ask what was really driven (0 for none) and enter it with `trips.correctPay`. Never offer the suggested number there: it is the whole planned run.

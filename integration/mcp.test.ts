@@ -829,6 +829,51 @@ it("groups drivers in a fleet and lists by it", async () => {
   expect(zone.json(), zone.text).toHaveProperty("source");
 });
 
+it("sets up a bonus, and pays it when a person approves what they saw", async () => {
+  const lasting = (operation: string, input: object) =>
+    use(owner, "make_lasting_change", { operation, input });
+  const read = async (operation: string, input: object = {}) => {
+    const said = await use(owner, "read_data", { operation, input });
+    expect(said.failed, said.text).toBe(false);
+    return said.json();
+  };
+  const day = (ago: number) => new Date(Date.now() - ago * 86_400_000).toISOString().slice(0, 10);
+  const hired = await use(owner, "make_change", {
+    operation: "drivers.create",
+    input: { name: "Bonnie Bonus", hiredOn: day(20) },
+  });
+  const driverId = hired.json().id;
+  const rules = {
+    who: { driverIds: [driverId] },
+    event: { on: "hired", installments: [{ days: 5, amount: 300 }] },
+  };
+  expect(
+    await read("bonusPrograms.preview", { period: "event", rules, from: day(25), to: day(1) }),
+  ).toMatchObject({
+    total: 300,
+  });
+  const program = await lasting("bonusPrograms.create", {
+    name: `Sign-on ${Date.now()}`,
+    category: "sign_on",
+    period: "event",
+    startsOn: day(25),
+    rules,
+  });
+  expect(program.failed, program.text).toBe(false);
+  const programId = program.json().id;
+  const [due] = (await read("bonusAwards.review", { programId })).items;
+  expect(due).toMatchObject({ driverId, status: "to_review", result: { amount: 300 } });
+  const item = { programId, driverId, key: due.key };
+  const wrong = await lasting("bonusAwards.decide", {
+    decision: "approved",
+    items: [{ ...item, seen: 250 }],
+  });
+  expect(wrong.text).toContain("never just send the new amount");
+  const paid = await lasting("bonusAwards.decide", { decision: "approved", items: [{ ...item, seen: 300 }] });
+  expect(paid.failed, paid.text).toBe(false);
+  expect((await read("drivers.bonuses", { id: driverId })).decided).toMatchObject([{ amount: 300 }]);
+});
+
 it("leaves alone what the company has switched off", async () => {
   const said = await use(owner, "make_lasting_change", {
     operation: "settings.features.update",
