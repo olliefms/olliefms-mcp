@@ -43,6 +43,8 @@ const LASTING_IDS = new Set([
   "settings.perDiem.put",
   "terminals.perDiem.put",
   "drivers.perDiem.put",
+  "settings.minimumPay.put",
+  "drivers.minimumPay.put",
   // All of a company's records at once. It can't be undone.
   "v2Import.import",
   "webhooks.retryDelivery",

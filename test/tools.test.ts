@@ -185,6 +185,34 @@ describe("the toolbox", () => {
     expect(await said("settings.perDiem.put", { funding: "lower_rate" })).not.toContain(guard);
   });
 
+  it("has a person say how many days a driver missed", async () => {
+    const guard = "send only what they say";
+    const refused = async (more: object) => {
+      const body = {
+        type: "https://olliefms.org/problems/minimum-pay-review",
+        status: 409,
+        detail: "0 for none",
+        ...more,
+      };
+      const { content } = await box(fakeFetch({ status: 409, body }).fetch).run(
+        operation("settlements.approve"),
+        {
+          id: "s1",
+        },
+      );
+      return JSON.stringify(content);
+    };
+    expect(await refused({ daysWithoutTrip: ["2026-12-21"] })).toContain(guard);
+    expect(await refused({ rateMissing: true })).not.toContain(guard);
+    const about = (id: string) => box(fakeFetch({}).fetch).explainOperation(operation(id));
+    expect(about("settlements.update")).toContain(guard);
+    for (const id of ["settings.minimumPay.put", "drivers.minimumPay.put", "drivers.minimumPay.delete"])
+      expect(operation(id).risk, id).toBe("lasting");
+    expect(about("settings.minimumPay.put")).toContain("leave startsOn out");
+    expect(about("drivers.minimumPay.delete")).toContain("the company's again");
+    expect(about("settings.minimumPay.delete")).toContain("only drivers with terms of their own");
+  });
+
   it("has a person speak for a driver's days away", () => {
     const about = (id: string) => box(fakeFetch({}).fetch).explainOperation(operation(id));
     expect(operation("drivers.daysAway.correct").risk).toBe("lasting");
