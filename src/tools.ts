@@ -739,6 +739,10 @@ export function instructions({ caller, knowledge, all }: ToolContext, skills: bo
     "An operation that is a tool has _ for the dot in its name: loads.get is loads_get. Call the tool when there is one.",
     "Before something that reaches people outside, moves money or can't be undone, say what will happen and wait for a yes.",
     "Times are UTC unless a field says otherwise; show them in the place's own time zone. Look records up rather than guess an id.",
+    // Servers before 176c44e have no total.
+    [...knowledge.catalog.operations.values()].some((o) => o.paged && o.queryParams.includes("total"))
+      ? "To say how many there are, ask a list that takes total for total true with limit 1, with the same filters. Don't count a page: there may be more."
+      : "",
     "When the person would rather look than read, use the show_ tools you have.",
     skills
       ? "Skills describe how common jobs are done here. If your program doesn't load them, get_skill does."

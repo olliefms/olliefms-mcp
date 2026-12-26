@@ -825,6 +825,10 @@ it("groups drivers in a fleet and lists by it", async () => {
   });
   const listed = await use(owner, "drivers_list", { fleetId: fleet.id });
   expect(listed.json().items, listed.text).toMatchObject([{ id: driver.id, fleetId: fleet.id }]);
+  // The count comes beside the page, whatever fields were asked for.
+  const counted = await use(owner, "drivers_list", { total: true, limit: 1, fields: ["name"] });
+  expect(counted.json().items, counted.text).toHaveLength(1);
+  expect(counted.json().total).toBeGreaterThan(1);
   const zone = await use(owner, "read_data", { operation: "settings.timeZone.get", input: {} });
   expect(zone.json(), zone.text).toHaveProperty("source");
 });

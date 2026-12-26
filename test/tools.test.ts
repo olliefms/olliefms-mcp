@@ -484,6 +484,7 @@ it("tells the agent whom it acts for, and that records aren't orders", () => {
     true,
   );
   expect(said).toContain("You act as Dana");
+  expect(said).toContain("total true with limit 1");
   expect(said).toContain('has the clientId "agent"');
   const driver = {
     api: new Api("", fetch),
