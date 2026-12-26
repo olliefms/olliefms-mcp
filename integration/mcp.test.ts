@@ -841,6 +841,7 @@ it("moves a company to pay plans, and shows whose pay a change would change", as
   if (!(await read("payPlans.list", { archived: "any" })).items.length) {
     const tried = await read("payPlans.preview", { fromTerminals: true });
     expect(tried.drivers.filter((d: { changed: string[] }) => d.changed.length)).toEqual([]);
+    expect(tried.drivers.length + tried.unchanged).toBeGreaterThan(0);
     expect((await read("payPlans.list", { archived: "any" })).items).toEqual([]);
     const early = await use(owner, "make_change", { operation: "payPlans.moveFromTerminals", input: {} });
     expect(early.text).toContain("make_lasting_change");
@@ -858,12 +859,10 @@ it("moves a company to pay plans, and shows whose pay a change would change", as
   ]);
   const short = await use(owner, "read_data", {
     operation: "payPlans.preview",
-    input: change,
-    fields: ["drivers.name", "drivers.changed", "drivers.after.payRates", "unchanged"],
+    input: { ...change, fields: ["drivers.name", "drivers.changed", "drivers.after.payRates", "unchanged"] },
   });
-  expect(Object.keys(short.json().drivers[0]).sort(), short.text).toEqual(
-    expect.arrayContaining(["after", "changed", "name"]),
-  );
+  expect(Object.keys(short.json().drivers[0]).sort(), short.text).toEqual(["after", "changed", "name"]);
+  expect(Object.keys(short.json().drivers[0].after)).toEqual(["payRates"]);
   expect((await read("drivers.pay", { id: driver.id })).payPlan?.id).not.toBe(plan.id);
   await run("make_change", "drivers.update", { id: driver.id, payPlanId: plan.id });
   expect(await read("drivers.pay", { id: driver.id })).toMatchObject({

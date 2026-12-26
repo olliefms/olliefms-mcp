@@ -53,6 +53,9 @@ const LASTING_IDS = new Set([
   "payPlans.create",
   "payPlans.update",
   "payPlans.moveFromTerminals",
+  // The same by another way, with payPlanId, or the pay settings a terminal shares with its plan.
+  "fleets.update",
+  "terminals.update",
   // A promise to drivers, and what is paid on it.
   "bonusPrograms.create",
   "bonusPrograms.update",

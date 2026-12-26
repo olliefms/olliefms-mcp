@@ -269,6 +269,12 @@ describe("the toolbox", () => {
     for (const id of ["payPlans.create", "payPlans.moveFromTerminals"])
       expect(about(id), id).toContain("can't be taken back");
     expect(about("payPlans.minimumPay.delete")).toContain("gives them the company's");
+    for (const id of ["fleets.update", "terminals.update"]) expect(operation(id).risk, id).toBe("lasting");
+    // Its body has several shapes, and goes out as the one that was given.
+    const { fetch, asked } = fakeFetch({ body: { drivers: [], unchanged: 1 } });
+    const change = { driverIds: [crypto.randomUUID()], payPlanId: null };
+    expect((await box(fetch).run(operation("payPlans.preview"), change)).isError).toBeUndefined();
+    expect(JSON.parse(String(asked[0]?.init.body))).toEqual(change);
     // The terms are one level down here.
     const refused = await box(fakeFetch({ status: 400, body: { status: 400 } }).fetch).run(
       operation("payPlans.preview"),

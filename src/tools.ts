@@ -350,20 +350,20 @@ const aboutPlaces = ({ id, answerFields }: Operation) =>
 const PLAN_TRIED =
   "Try it first with payPlans.preview, show the person each driver whose pay would change, from what to what, and make the change only when they agree.";
 const PLAN_CHANGED =
-  "Days on per diem and a minimum that are on no approved statement yet are paid as the new plan has them, or not at all if it has none, so the last period's statements are best approved first. Trips already dispatched keep their rates.";
+  "Days on per diem and a minimum that are on no approved statement yet are paid as the new plan has them, or not at all if it has none, so the last period's statements are best approved first. A driver new to per diem by a change of plan starts it that day. Trips already dispatched keep their rates.";
 const FIRST_PLAN =
   "It ends paying by terminal for good. Before it: any import from OllieFMS v2 has to be finished, since it is refused afterwards, and payPlans.preview with fromTerminals true has to come back with changed empty for every driver. Tell the person that it can't be taken back, and that from then on moving a driver to another terminal no longer changes their pay.";
 
 const aboutPayPlans = ({ id, input }: Operation) => {
   switch (id) {
     case "payPlans.preview":
-      return 'Nothing is saved. A driver whose changed is empty is only on another plan, or on it by another choice, for the same pay. With many drivers the answer is long: ask for "fields" such as drivers.name, drivers.changed, drivers.before.payRates, drivers.after.payRates and unchanged. It compares the terms, not amounts: where perDiem or minimumPay is in changed, say also that days on no approved statement yet are paid by the new terms.';
+      return 'Nothing is saved. A driver whose changed is empty is only on another plan, or on it by another choice, for the same pay. With many drivers the answer is long: ask for "fields" drivers.name, drivers.changed and unchanged first, then for drivers.before and drivers.after of each part in changed, such as drivers.before.perDiem and drivers.after.perDiem. unchanged counts the whole company, so drivers you meant to reach can be in it: those with a payPlanId of their own stay on that when their fleet or the company gets another. To try a driver in another fleet, give driverIds with the payPlanId of that fleet (null where it has none); fleetId is for a new plan for everyone in the fleet. It compares the terms, not amounts: where perDiem or minimumPay is in changed, say also that days on no approved statement yet are paid by the new terms.';
     case "payPlans.create":
       return `While payPlans.list, with archived any, is empty, this also moves the company to pay plans: do that only when the person asked for it. ${FIRST_PLAN} A rate left out isn't set, and isn't filled in from another plan: name what is missing to the person. copyFrom takes everything along that you don't send, per diem and minimum pay included, so read those to the person too. isDefault true pays everyone by it who has no plan of their own or their fleet's: rather create it without, then try isDefault with payPlans.preview.`;
     case "payPlans.update":
-      return `It changes what everyone on the plan is paid. ${PLAN_TRIED} New rates count for trips dispatched from then on, and a new paySchedule for statements started after it. A rate of null is no longer paid at all. isDefault true moves everyone to it who has no plan of their own or their fleet's. ${PLAN_CHANGED}`;
+      return `It changes what everyone on the plan is paid. ${PLAN_TRIED} New rates count for trips dispatched from then on, but a minimum in miles with no ratePerMile of its own pays its missing miles at the new loadedRatePerMile on every statement not yet approved, which the preview doesn't show. A new paySchedule counts for statements started after it. A rate of null is no longer paid at all. isDefault true moves everyone to it who has no plan of their own or their fleet's. ${PLAN_CHANGED}`;
     case "payPlans.moveFromTerminals":
-      return `Only when the person asked for it. ${FIRST_PLAN} Afterwards tell them which plans were made, and who is in withoutTerminal: those have no rates but their own, and need a plan chosen for them.`;
+      return `Only when the person asked for it. ${FIRST_PLAN} Afterwards tell them which plans were made, and who is in withoutTerminal: those have no rates but their own, and need a plan chosen for them. Every driver who isn't on the company's plan now has a payPlanId of their own, which wins over a fleet's: before a fleet or another company plan can decide their pay, it has to be cleared (drivers.update, payPlanId null).`;
     case "payPlans.perDiem.put":
       return `${PLAN_TRIED} There the terms go in perDiem, with the planId.`;
     case "drivers.pay":
@@ -372,13 +372,15 @@ const aboutPayPlans = ({ id, input }: Operation) => {
   if (id === "terminals.update" || id === "terminals.perDiem.put")
     return "In a company with pay plans the pay settings of a terminal are those of the plan it became, for everyone on that plan. Read payPlans.list first, and where there are any change the plan instead.";
   if (/^(drivers|fleets)\.update$/.test(id) && input.properties?.payPlanId)
-    return `payPlanId decides how ${id === "fleets.update" ? "the fleet's drivers with no plan of their own" : "the driver"} are paid${id === "fleets.update" ? "" : ", and so can another fleetId, or none, where the fleet has a plan"}. ${PLAN_TRIED} ${PLAN_CHANGED}`;
+    return id === "fleets.update"
+      ? `payPlanId decides how the fleet's drivers are paid, except those with a payPlanId of their own (drivers.list with fleetId): name those to the person, for they stay on theirs. ${PLAN_TRIED} ${PLAN_CHANGED}`
+      : `payPlanId decides how the driver is paid. Where they have none of their own, so does moving them to another fleetId or out of one, if either fleet has a plan: try that with driverIds and the new fleet's payPlanId, null where it has none. ${PLAN_TRIED} ${PLAN_CHANGED}`;
   return "";
 };
 
 const aboutFleets = ({ id }: Operation) =>
   id === "fleets.addMembers"
-    ? "Read each one's fleetId first, and tell the person who would leave another fleet by this. Trips are listed by the fleet that their truck or either driver is in now, so past trips show under the new fleet too, and still under the old one while the truck or the other driver is in it. Where either fleet has a payPlanId, drivers with none of their own are paid by another plan from then on: say so, and what changes, before you move them."
+    ? "Read each one's fleetId first, and tell the person who would leave another fleet by this. Trips are listed by the fleet that their truck or either driver is in now, so past trips show under the new fleet too, and still under the old one while the truck or the other driver is in it. Where either fleet has a payPlanId, drivers with none of their own are paid by another plan from then on: say so, and what changes, before you move them. payPlans.preview shows it with those driverIds and the new fleet's payPlanId, null where it has none."
     : "";
 
 /** Where the times of a trip come from, which agents have worked out by hand. */
