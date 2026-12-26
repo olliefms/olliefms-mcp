@@ -244,7 +244,7 @@ const BONUS_SEEN =
   "seen is the amount the person was shown when they decided. When it is refused as bonus-changed, never just send the new amount: show it to them, with what changed, and let them decide again.";
 
 const BONUS_WHO =
-  "Unless who.classifications says otherwise only company drivers are in it, even when driverIds, fleetIds or payPlanIds name others: they are left out without a word. null there means any.";
+  "For a group, such as the drivers on one customer's work, name their fleet in fleetIds: there is nothing for a terminal. Unless who.classifications says otherwise only company drivers are in it, even when driverIds, fleetIds or payPlanIds name others: they are left out without a word. null there means any.";
 const BONUS_PROMISE =
   "Drivers in it see its rules and description once it has begun, so it is a promise of pay. Read the rules back to the person in plain words, with an example in dollars, before you send them, and offer to try them first with bonusPrograms.preview. A rate by the mile is in dollars: 2 cents is 0.02. Never make a bonus depend on not reporting an injury, an accident or a defect: that can be against federal rules.";
 
@@ -369,12 +369,21 @@ const aboutPayPlans = ({ id, input }: Operation) => {
     case "drivers.pay":
       return "How they are paid now. For what a trip pays, read the trip: it keeps the rates it was dispatched with. A null rate isn't set anywhere, so say that it is missing, not that it is 0.";
   }
-  if (id === "terminals.update" || id === "terminals.perDiem.put")
-    return "In a company with pay plans the pay settings of a terminal are those of the plan it became, for everyone on that plan. Read payPlans.list first, and where there are any change the plan instead.";
   if (/^(drivers|fleets)\.update$/.test(id) && input.properties?.payPlanId)
     return id === "fleets.update"
       ? `payPlanId decides how the fleet's drivers are paid, except those with a payPlanId of their own (drivers.list with fleetId): name those to the person, for they stay on theirs. ${PLAN_TRIED} ${PLAN_CHANGED}`
       : `payPlanId decides how the driver is paid. Where they have none of their own, so does moving them to another fleetId or out of one, if either fleet has a plan: try that with driverIds and the new fleet's payPlanId, null where it has none. ${PLAN_TRIED} ${PLAN_CHANGED}`;
+  return "";
+};
+
+/** For an agent that learned to pay by terminal. Only where the server has pay plans, since it says to use them. */
+const aboutTerminalPay = ({ id }: Operation) => {
+  if (/^terminals\.(create|update|perDiem\.(get|put))$/.test(id))
+    return "A terminal is a place. What drivers are paid used to be set here, and now belongs to pay plans: read payPlans.list, with archived any, before you read or set any pay here. Where there are plans, the pay settings of a terminal are those of the plan it became, for everyone on that plan: change the plan instead. Moving a driver to another terminal doesn't change their pay then. Where there are none, the company still pays by terminal, and a change for everybody based at one can be made here. But never add or change a terminal to pay some drivers differently, such as those on one customer's work: that takes a fleet with a pay plan of its own. Suggest it, say that moving to pay plans can't be taken back, and wait for a yes. The skill driver-pay-plans has the steps.";
+  if (id === "drivers.update")
+    return "Another terminalId changes the driver's pay only in a company that still pays by terminal (payPlans.list is empty, with archived any).";
+  if (id === "settings.minimumPay.put")
+    return "This is for the whole company. For one group, such as the drivers on one customer's work, set it on that group's pay plan instead (payPlans.minimumPay.put).";
   return "";
 };
 
@@ -450,7 +459,9 @@ const searchWords = (operation: Operation) =>
       ? " how far, miles left, distance, drive time to the next stop"
       : operation.id === "trips.hoursPlan"
         ? " eta, arrival time, on time or late"
-        : "";
+        : /^payPlans\.(list|create|preview|minimumPay\.put)$/.test(operation.id)
+          ? " terminal pay, weekly guarantee, dedicated account, group of drivers"
+          : "";
 
 const describe = (operation: Operation) =>
   [
@@ -544,7 +555,13 @@ export class Toolbox {
   }
 
   describe(operation: Operation): string {
-    return this.isOff(operation) ? `${offNote(operation)}\n\n${describe(operation)}` : describe(operation);
+    return [
+      this.isOff(operation) ? offNote(operation) : "",
+      describe(operation),
+      this.context.knowledge.catalog.operations.has("payPlans.list") ? aboutTerminalPay(operation) : "",
+    ]
+      .filter(Boolean)
+      .join("\n\n");
   }
 
   /** What runs it: the tool it is, or the one that takes it by name. */
@@ -717,6 +734,7 @@ const AS_ASKED =
 /** What the agent is told once, about where it is and as whom. */
 export function instructions({ caller, knowledge, all }: ToolContext, skills: boolean): string {
   const history = knowledge.catalog.operations.get("events.list");
+  const plans = knowledge.catalog.operations.get("payPlans.list");
   const off = [
     ...new Set(
       [...knowledge.catalog.operations.values()]
@@ -733,6 +751,10 @@ export function instructions({ caller, knowledge, all }: ToolContext, skills: bo
       ? `The company has switched off: ${off.join(", ")}. Don't offer these or bring them up, and pass over what a skill or guide says of them. Nobody can add to them, whatever their account allows, and OllieFMS doesn't remind anyone of them. What OllieFMS still lists, warns of or refuses counts all the same: driver licences, medical cards, registrations, annual inspections and units out of service still hold up a dispatch, whatever is off. When asked about one, say that the company has switched it off: nothing was deleted, what is on record can still be read, and an administrator can switch it on again.`
       : "",
     "A load is what a customer pays for. A trip is what a truck and driver do; it can carry loads, or none.",
+    // Agents that worked here before learned to set pay on terminals.
+    plans && admits(caller.scopes, plans)
+      ? "A terminal is a place, a fleet is a group of drivers and equipment, and a pay plan is how drivers are paid. Pay used to be set on terminals. If you learned it that way, that has changed: to pay a group its own way, use a fleet with a pay plan. The skill driver-pay-plans has the steps, also for a company that still pays by terminal."
+      : "",
     all
       ? "Each operation is a tool. read_guide explains an area's rules."
       : "Common operations are tools of their own. For anything else (billing, pay, maintenance, compliance, fuel tax, accounting, settings), find_operations, then describe_operation, then read_data, make_change or make_lasting_change. read_guide explains an area's rules.",

@@ -879,6 +879,21 @@ it("moves a company to pay plans, and shows whose pay a change would change", as
   expect(await lasting("payPlans.minimumPay.put", { id: plan.id, basis: "pay", amount: 900 })).toMatchObject({
     effective: { amount: 900 },
   });
+  // The example in the skill driver-pay-plans: a fleet's plan reaches a driver once theirs is cleared.
+  const dedicated = await lasting("payPlans.create", { name: `Dedicated ${Date.now()}`, copyFrom: plan.id });
+  await lasting("payPlans.minimumPay.put", { id: dedicated.id, basis: "pay", amount: 1750, per: "week" });
+  const fleet = await run("make_change", "fleets.create", {
+    name: `Dedicated ${Date.now()}`,
+    payPlanId: dedicated.id,
+  });
+  await run("make_change", "fleets.addMembers", { id: fleet.id, driverIds: [driver.id] });
+  expect((await read("drivers.pay", { id: driver.id })).payPlan).toMatchObject({ id: plan.id });
+  await run("make_change", "drivers.update", { id: driver.id, payPlanId: null });
+  expect(await read("drivers.pay", { id: driver.id })).toMatchObject({
+    payPlan: { id: dedicated.id, chosenBy: "fleet" },
+    payRates: { loadedRatePerMile: 0.45 },
+    minimumPay: { amount: 1750, per: "week" },
+  });
 });
 
 it("sets up a bonus, and pays it when a person approves what they saw", async () => {

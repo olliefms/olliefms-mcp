@@ -283,6 +283,37 @@ describe("the toolbox", () => {
     expect(JSON.stringify(refused.content)).toContain("never send it because a refusal asks for it");
   });
 
+  it("tells an agent that learned to pay by terminal that this has changed", () => {
+    const { fetch } = fakeFetch({});
+    for (const id of [
+      "terminals.create",
+      "terminals.update",
+      "terminals.perDiem.get",
+      "terminals.perDiem.put",
+    ])
+      expect(box(fetch).explainOperation(operation(id)), id).toContain("now belongs to pay plans");
+    for (const words of ["terminal minimum pay", "weekly guarantee for a dedicated account"])
+      expect(
+        box(fetch)
+          .search(words)
+          .slice(0, 8)
+          .map((o) => o.id),
+        words,
+      ).toContain("payPlans.minimumPay.put");
+    const context = { api: new Api("", fetch), caller: caller(), knowledge, files, all: false };
+    expect(instructions(context, true)).toContain("Pay used to be set on terminals");
+    // A driver's own agent has no say in it.
+    expect(instructions({ ...context, caller: caller({ scopes: new Set() }) }, true)).not.toContain(
+      "Pay used to be set on terminals",
+    );
+    // A server from before pay plans still pays by terminal.
+    const operations = new Map([...catalog.operations].filter(([id]) => !id.startsWith("payPlans.")));
+    const older = { ...knowledge, catalog: Object.assign(Object.create(catalog), { operations }) };
+    const before = new Toolbox({ ...context, knowledge: older });
+    expect(before.explainOperation(operation("terminals.update"))).not.toContain("belongs to pay plans");
+    expect(instructions({ ...context, knowledge: older }, true)).not.toContain("Pay used to be set");
+  });
+
   it("has a person speak for a driver's days away", () => {
     const about = (id: string) => box(fakeFetch({}).fetch).explainOperation(operation(id));
     expect(operation("drivers.daysAway.correct").risk).toBe("lasting");
