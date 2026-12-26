@@ -743,7 +743,7 @@ it("sets a driver's per diem, and records and shows their days away", async () =
     use(who, tool, { operation, input });
   const id = (await use(driver, "read_data", { operation: "me.get", input: {} })).json().driverProfileId;
   const terms = { id, method: "per_day", dailyAmount: 80, homeMiles: null };
-  const set = await ask(owner, "make_change", "drivers.perDiem.put", terms);
+  const set = await ask(owner, "make_lasting_change", "drivers.perDiem.put", terms);
   expect(set.failed, set.text).toBe(false);
   const { own } = (await ask(owner, "read_data", "drivers.perDiem.get", { id })).json();
   expect(own).toMatchObject({ method: "per_day", dailyAmount: 80, homeMiles: null });
@@ -760,7 +760,28 @@ it("sets a driver's per diem, and records and shows their days away", async () =
   const year = Number(day.slice(0, 4));
   const pdf = await ask(driver, "read_data", "drivers.daysAway.pdf", { id, year });
   expect(pdf.text, pdf.text).toContain("application/pdf");
-  expect((await ask(owner, "make_change", "drivers.perDiem.put", { id, method: "none" })).failed).toBe(false);
+  expect(
+    (await ask(owner, "make_lasting_change", "drivers.perDiem.put", { id, method: "none" })).failed,
+  ).toBe(false);
+
+  // Out of a fixed total only with the company's word that it takes the risk.
+  const fixed = { funding: "from_total" };
+  expect((await ask(owner, "make_change", "settings.perDiem.put", fixed)).text).toContain(
+    "make_lasting_change",
+  );
+  const refused = await ask(owner, "make_lasting_change", "settings.perDiem.put", fixed);
+  expect(refused.failed).toBe(true);
+  expect(refused.text).toContain("never send it because a refusal asks for it");
+  const lower = await ask(owner, "make_lasting_change", "settings.perDiem.put", {
+    funding: "lower_rate",
+    wagePercent: 80,
+  });
+  expect(lower.json().own, lower.text).toMatchObject({ funding: "lower_rate", wagePercent: 80 });
+  const back = await ask(owner, "make_lasting_change", "settings.perDiem.put", {
+    funding: null,
+    wagePercent: null,
+  });
+  expect(back.json().own, back.text).toMatchObject({ funding: null, wagePercent: null });
 });
 
 it("leaves alone what the company has switched off", async () => {

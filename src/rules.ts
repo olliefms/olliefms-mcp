@@ -39,6 +39,10 @@ const LASTING_IDS = new Set([
   "maintenance.complete",
   // What a driver is paid tax-free for, and the record the tax office asks for.
   "drivers.daysAway.correct",
+  // What every driver is paid, and with acceptTaxRisk the company's word that it takes that risk.
+  "settings.perDiem.put",
+  "terminals.perDiem.put",
+  "drivers.perDiem.put",
   // All of a company's records at once. It can't be undone.
   "v2Import.import",
   "webhooks.retryDelivery",
