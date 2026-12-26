@@ -4,6 +4,11 @@ const METHOD = "(?:GET|POST|PUT|PATCH|DELETE)";
 const PATH = "/v1/[\\w{}/.-]*[\\w}]";
 const ROUTE = new RegExp(`(, )?\\b(${METHOD}(?:(?:, ?|/|\\|| and | or )${METHOD})*)\\s(${PATH})`, "g");
 const GUIDE_ROUTE = new RegExp(`${ROUTE.source}(\\?[^\\s\`),;]*)?`, "g");
+/** "PATCH /v1/drivers/{id}, /v1/trucks/{id} or /v1/trailers/{id}": one method for several. */
+const SEVERAL = new RegExp(
+  `(?<!${METHOD}(?:, ?|/|\\|| and | or ))(, )?\\b(${METHOD})\\s(${PATH}(?:, ${PATH})*,? (?:or|and) ${PATH})`,
+  "g",
+);
 /** Not the end of a longer address, which a refusal may quote. */
 const BARE = new RegExp(`(?<![\\w.:-])${PATH}`, "g");
 const plain = (path: string) => path.replaceAll(/\{[^}]*\}/g, "{}");
@@ -29,6 +34,13 @@ export function wordsFor(doc: OpenApi) {
     /** For a description, which stands by itself. */
     description: (text: string) =>
       text
+        .replace(SEVERAL, (said, comma: string | undefined, method: string, paths: string) => {
+          const all = paths.match(new RegExp(PATH, "g")) ?? [];
+          return all.every((path) => named(method, path))
+            ? (comma ? ", use " : "") +
+                paths.replace(new RegExp(PATH, "g"), (path) => named(method, path) ?? path)
+            : said;
+        })
         .replace(ROUTE, (said, comma: string | undefined, methods: string, path: string) => {
           const names = named(methods, path);
           return names ? `${comma ? ", use " : ""}${names}` : said;

@@ -812,6 +812,23 @@ it("guarantees a minimum, and has a person say which days a driver missed", asyn
   expect(missed.json().minimumPay, missed.text).toMatchObject({ topUp: 600, needsReview: false });
 });
 
+it("groups drivers in a fleet and lists by it", async () => {
+  const change = async (operation: string, input: object) => {
+    const said = await use(owner, "make_change", { operation, input });
+    expect(said.failed, said.text).toBe(false);
+    return said.json();
+  };
+  const fleet = await change("fleets.create", { name: `Regional ${Date.now()}` });
+  const driver = await change("drivers.create", { name: "Flo Fleet" });
+  expect(await change("fleets.addMembers", { id: fleet.id, driverIds: [driver.id] })).toMatchObject({
+    drivers: 1,
+  });
+  const listed = await use(owner, "drivers_list", { fleetId: fleet.id });
+  expect(listed.json().items, listed.text).toMatchObject([{ id: driver.id, fleetId: fleet.id }]);
+  const zone = await use(owner, "read_data", { operation: "settings.timeZone.get", input: {} });
+  expect(zone.json(), zone.text).toHaveProperty("source");
+});
+
 it("leaves alone what the company has switched off", async () => {
   const said = await use(owner, "make_lasting_change", {
     operation: "settings.features.update",

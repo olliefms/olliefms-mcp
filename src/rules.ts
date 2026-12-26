@@ -27,6 +27,8 @@ const LASTING_IDS = new Set([
   // How the app looks to everybody in the company. A theme takes the place of the last one, whose files are gone.
   "brand.themeSet",
   "settings.chrome.update",
+  // Which day the whole company's work falls on, past work included.
+  "settings.timeZone.put",
   // What the whole company can do, and what it is still reminded of.
   "settings.features.update",
   "settings.truckTablets.update",
