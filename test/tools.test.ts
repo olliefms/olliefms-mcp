@@ -185,6 +185,15 @@ describe("the toolbox", () => {
     expect(await said("settings.perDiem.put", { funding: "lower_rate" })).not.toContain(guard);
   });
 
+  it("says what a new time zone and a new fleet move", () => {
+    const about = (id: string) => box(fakeFetch({}).fetch).explainOperation(operation(id));
+    expect(operation("settings.timeZone.put").risk).toBe("lasting");
+    expect(about("settings.timeZone.put")).toContain("ifta.recomputeDistance");
+    expect(catalog.operations.has("ifta.recomputeDistance")).toBe(true);
+    expect(about("terminals.update")).toContain("source terminal");
+    expect(about("fleets.addMembers")).toContain("would leave another fleet");
+  });
+
   it("has a person say how many days a driver missed", async () => {
     const guard = "send only what they say";
     const refused = async (more: object) => {

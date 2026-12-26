@@ -306,10 +306,19 @@ const aboutPlaces = ({ id, answerFields }: Operation) =>
     ? "near is a town the truck was in or near at position.recordedAt, up to 50 miles off and perhaps in the next state: say near it, not in it. Null when no town is that close. How far a truck still has to go, and how long that is to drive, is in trips.route of its trip, where it is known."
     : "";
 
+const aboutFleets = ({ id }: Operation) =>
+  id === "fleets.addMembers"
+    ? "Read each one's fleetId first, and tell the person who would leave another fleet by this. Trips are listed by the fleet that their truck or either driver is in now, so past trips show under the new fleet too, and still under the old one while the truck or the other driver is in it."
+    : "";
+
 /** Where the times of a trip come from, which agents have worked out by hand. */
 const aboutTimes = ({ id, answerFields }: Operation) => {
   if (id === "hos.available" && answerFields.includes("estimate"))
     return "Not the logbook: what the logbook says goes. Where estimate isn't null, now was carried on from the hours entered by what the truck was seen to do, so call it an estimate and say when the truck was last seen (seenAt). Where it is null, now takes the driver to have rested, or driven, ever since the entry: say when that was (entered.asOf). A truck that stood for 30 minutes is taken as the driver's break, and for 10 hours as their rest (rests), wherever it stood. Don't ask them to confirm that; they can enter their hours when they want them exact. Where now is null there are no hours to give: say so, and why (unusable). Hours read off the log settle it. restBroken true means that the hours entered repeat an earlier rest's start although the driver drove since, so that rest counts only from entered.asOf: say so.";
+  if (id === "settings.timeZone.put")
+    return "It moves work done near midnight to another day for the whole company, also in reports on the past, and new dates and daily reminders follow it at once. Drivers based at a terminal keep its days, and invoices, approved statements and closed months keep their dates. Read settings.timeZone.get first and tell the person what is in use now, and from where. Between quarters is best, and not just before a close: fuel tax miles already counted keep their old days, so if the company reports fuel tax here, afterwards count every quarter not yet filed again, in one range, with ifta.recomputeDistance.";
+  if (id === "terminals.update")
+    return "While settings.timeZone.get says source terminal, choosing another default terminal, or giving that one another timezone, moves the days of the whole company, past work included: describe_operation on settings.timeZone.put says what that does. Tell the person before you do either.";
   if (id === "hos.plan")
     return "An estimate, not the logbook. Read warnings first: rest_estimated means that it takes the time the truck stood parked for the driver's rest, which is part of the estimate. Where a driver's assumedRested is true, there are no usable hours for them and it takes them as fully rested, so don't say that they have the hours. With miles_unknown, progress_estimated, truck_moved, busy_elsewhere or earlier_trip_unplanned don't rely on its times. A verdict of unknown is not a yes.";
   if (id === "trips.hoursPlan")
@@ -386,6 +395,7 @@ const describe = (operation: Operation) =>
     aboutHours(operation),
     aboutTablets(operation),
     aboutPlaces(operation),
+    aboutFleets(operation),
     aboutTimes(operation),
     aboutDeletion(operation),
     aboutHistory(operation),

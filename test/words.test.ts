@@ -26,6 +26,16 @@ it.each([
     "To change one stop, PATCH /v1/loads/{id}/stops/{stopId} instead.",
     "To change one stop, use loads.updateStop instead.",
   ],
+  [
+    "clear it (PATCH /v1/drivers/{id}, /v1/trucks/{id} or /v1/trailers/{id}).",
+    "clear it (drivers.update, trucks.update or trailers.update).",
+  ],
+  [
+    "To change one, PATCH /v1/loads/{id} or /v1/trips/{id}.",
+    "To change one, use loads.update or trips.update.",
+  ],
+  ["GET and PATCH /v1/loads/{id} or /v1/trips/{id}", "loads.get and loads.update or /v1/trips/{id}"],
+  ["PATCH /v1/loads/{id} or /v1/nothing/here", "loads.update or /v1/nothing/here"],
   ["/v1/trips/{id}/route draws it", "trips.route draws it"],
   ["/v1/loads/{id}", "/v1/loads/{id}"],
   ["https://tms.example.com/v1/events", "https://tms.example.com/v1/events"],
