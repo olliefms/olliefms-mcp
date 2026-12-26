@@ -252,6 +252,37 @@ describe("the toolbox", () => {
     expect(about("settings.minimumPay.delete")).toContain("only drivers with terms of their own");
   });
 
+  it("tries a change of pay before it makes one", async () => {
+    const about = (id: string) => box(fakeFetch({}).fetch).explainOperation(operation(id));
+    expect(operation("payPlans.preview").risk).toBe("read");
+    for (const id of [
+      "payPlans.create",
+      "payPlans.update",
+      "payPlans.moveFromTerminals",
+      "payPlans.perDiem.put",
+      "payPlans.minimumPay.put",
+      "payPlans.minimumPay.delete",
+    ])
+      expect(operation(id).risk, id).toBe("lasting");
+    for (const id of ["payPlans.update", "payPlans.perDiem.put", "drivers.update", "fleets.update"])
+      expect(about(id), id).toContain("Try it first with payPlans.preview");
+    for (const id of ["payPlans.create", "payPlans.moveFromTerminals"])
+      expect(about(id), id).toContain("can't be taken back");
+    expect(about("payPlans.minimumPay.delete")).toContain("gives them the company's");
+    for (const id of ["fleets.update", "terminals.update"]) expect(operation(id).risk, id).toBe("lasting");
+    // Its body has several shapes, and goes out as the one that was given.
+    const { fetch, asked } = fakeFetch({ body: { drivers: [], unchanged: 1 } });
+    const change = { driverIds: [crypto.randomUUID()], payPlanId: null };
+    expect((await box(fetch).run(operation("payPlans.preview"), change)).isError).toBeUndefined();
+    expect(JSON.parse(String(asked[0]?.init.body))).toEqual(change);
+    // The terms are one level down here.
+    const refused = await box(fakeFetch({ status: 400, body: { status: 400 } }).fetch).run(
+      operation("payPlans.preview"),
+      { planId: crypto.randomUUID(), perDiem: { funding: "from_total" } },
+    );
+    expect(JSON.stringify(refused.content)).toContain("never send it because a refusal asks for it");
+  });
+
   it("has a person speak for a driver's days away", () => {
     const about = (id: string) => box(fakeFetch({}).fetch).explainOperation(operation(id));
     expect(operation("drivers.daysAway.correct").risk).toBe("lasting");
