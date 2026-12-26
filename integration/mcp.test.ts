@@ -784,6 +784,34 @@ it("sets a driver's per diem, and records and shows their days away", async () =
   expect(back.json().own, back.text).toMatchObject({ funding: null, wagePercent: null });
 });
 
+it("guarantees a minimum, and has a person say which days a driver missed", async () => {
+  const lasting = (operation: string, input: object) =>
+    use(owner, "make_lasting_change", { operation, input });
+  const { id: driverId } = (
+    await use(owner, "make_change", { operation: "drivers.create", input: { name: "Minnie Mum" } })
+  ).json();
+  const terms = { id: driverId, basis: "pay", amount: 1000 };
+  const wrong = await use(owner, "make_change", { operation: "drivers.minimumPay.put", input: terms });
+  expect(wrong.text).toContain("make_lasting_change");
+  const daysAgo = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString().slice(0, 10);
+  const set = await lasting("drivers.minimumPay.put", { ...terms, startsOn: daysAgo(30) });
+  expect(set.json().effective, set.text).toMatchObject({ basis: "pay", amount: 1000, from: "own" });
+
+  const draft = await use(owner, "make_change", {
+    operation: "settlements.create",
+    input: { driverId, periodStart: daysAgo(8), periodEnd: daysAgo(2) },
+  });
+  expect(draft.json().minimumPay, draft.text).toMatchObject({ topUp: 1000, needsReview: true });
+  const { id } = draft.json();
+  const refused = await lasting("settlements.approve", { id });
+  expect(refused.text).toContain("send only what they say");
+  const missed = await use(owner, "make_change", {
+    operation: "settlements.update",
+    input: { id, minimumPayDaysMissed: 2 },
+  });
+  expect(missed.json().minimumPay, missed.text).toMatchObject({ topUp: 600, needsReview: false });
+});
+
 it("leaves alone what the company has switched off", async () => {
   const said = await use(owner, "make_lasting_change", {
     operation: "settings.features.update",

@@ -210,6 +210,41 @@ const aboutPerDiem = ({ id }: Operation) => {
   return "";
 };
 
+const DAYS_MISSED =
+  "minimumPayDaysMissed changes the driver's wages: each day lowers the minimum they are guaranteed by its share or, where the terms have whenMissed lose, any at all takes the whole minimum for that period (drivers.minimumPay.get has it under effective). 0 says that they were available throughout. Ask the person how many days the driver was to work and wasn't available, and send only what they say. Days without a trip aren't that by themselves: they can be ordinary days off, or a driver waited for work. Then tell the person what the pay comes to now.";
+
+const aboutMinimumPay = ({ id }: Operation) => {
+  if (id === "settlements.update") return DAYS_MISSED;
+  const level = /^(settings|drivers)\.minimumPay\.(put|delete)$/.exec(id);
+  if (!level) return "";
+  const said = [
+    "It changes what drivers are paid on every statement not yet approved: to change it from a new pay period on, the old period's statements are approved first. Send only what the person chose.",
+  ];
+  if (level[2] === "put")
+    said.push(
+      "It replaces the terms whole, and a field left out goes back to its default: read them first (the same name with get) and send every field of own that stays. But leave startsOn out, unless the person named a first day: a minimum that applies then keeps its day, and a new one starts today, so it counts only from the first pay period that begins today or later. If the person wants the period under way covered, send its first day, at most 35 days back.",
+      "By default a trip paid later gives back what was made up for its days (creditsLaterTrips). Tell the person, for drivers should hear of that before it starts, and in some states have to agree to it in writing.",
+    );
+  if (level[1] === "drivers")
+    said.push(
+      "Own terms count whole in place of the company's: with put, what the company has isn't filled in, and basis none leaves this driver without a minimum. delete gives a company driver the company's again, and leaves an owner-operator with none.",
+    );
+  else said.push("Without the company's terms, only drivers with terms of their own have a minimum.");
+  return said.join(" ");
+};
+
+/** What a refusal asks for that only a person can say. An agent could take it for its own to send. */
+const forAPerson = (operation: Operation, input: Record<string, unknown>, { problem }: RefusedError) => {
+  if (
+    operation.bodyFields?.includes("acceptTaxRisk") &&
+    input.funding === "from_total" &&
+    !input.acceptTaxRisk
+  )
+    return TAX_RISK;
+  if (String(problem.type).endsWith("/minimum-pay-review") && !problem.rateMissing) return DAYS_MISSED;
+  return null;
+};
+
 /** What changes the app under the hands of everybody in the company. */
 const aboutLook = ({ id }: Operation) => {
   if (id === "brand.themeSet")
@@ -346,6 +381,7 @@ const describe = (operation: Operation) =>
     aboutPictures(operation),
     aboutLook(operation),
     aboutPerDiem(operation),
+    aboutMinimumPay(operation),
     aboutMiles(operation),
     aboutHours(operation),
     aboutTablets(operation),
@@ -505,12 +541,8 @@ export class Toolbox {
     } catch (error) {
       if (error instanceof RefusedError) {
         const said = error.inWords(this.context.knowledge.catalog.words);
-        // OllieFMS says to send the flag, which an agent could take for its own to do.
-        const risky =
-          operation.bodyFields?.includes("acceptTaxRisk") &&
-          input.funding === "from_total" &&
-          !input.acceptTaxRisk;
-        return failure(risky ? `${said}\n\n${TAX_RISK}` : said);
+        const theirs = forAPerson(operation, input, error);
+        return failure(theirs ? `${said}\n\n${theirs}` : said);
       }
       if (error instanceof NoAnswerError || error instanceof TypeError) return failure(error.message);
       throw error;
