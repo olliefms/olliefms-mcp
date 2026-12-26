@@ -45,8 +45,14 @@ const LASTING_IDS = new Set([
   "settings.perDiem.put",
   "terminals.perDiem.put",
   "drivers.perDiem.put",
+  "payPlans.perDiem.put",
   "settings.minimumPay.put",
   "drivers.minimumPay.put",
+  "payPlans.minimumPay.put",
+  // What a whole group is paid. The company's first plan also ends paying by terminal, for good.
+  "payPlans.create",
+  "payPlans.update",
+  "payPlans.moveFromTerminals",
   // A promise to drivers, and what is paid on it.
   "bonusPrograms.create",
   "bonusPrograms.update",
@@ -72,7 +78,13 @@ const LASTING_IDS = new Set([
 // These use DELETE to put something back.
 const RESTORES = /^(reinstate|reopen|undispatch|resume|unsuppress)$/;
 // These ask a question with a POST.
-const ASKS = new Set(["accounting.previewBankImport", "bonusPrograms.preview", "hos.plan", "payments.match"]);
+const ASKS = new Set([
+  "accounting.previewBankImport",
+  "bonusPrograms.preview",
+  "hos.plan",
+  "payments.match",
+  "payPlans.preview",
+]);
 
 export function riskOf(id: string, method: string): Risk {
   if (method === "get" || ASKS.has(id)) return "read";

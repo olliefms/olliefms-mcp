@@ -145,6 +145,36 @@ function joined(schema: Schema): Schema {
   };
 }
 
+/**
+ * A body's own fields, so that an agent can give them beside the others. With several shapes to choose from it is the
+ * fields of all, and `shapes` says which go together: the server refuses a mixture.
+ */
+function bodyOf(schema: Schema): { schema: Schema; shapes: string } {
+  // A body that has to be there is never null, whatever a schema shared with a field that can be says.
+  if (schema.properties && Array.isArray(schema.type) && schema.type.includes("object"))
+    return { schema: { ...schema, type: "object" }, shapes: "" };
+  const parts = schema.anyOf as Schema[] | undefined;
+  if (!parts?.every(isObject)) return { schema, shapes: "" };
+  const properties: Record<string, Schema> = {};
+  for (const [name, field] of parts.flatMap((part) => Object.entries(part.properties))) {
+    // The same name for two things can't be put in one.
+    if (properties[name] && JSON.stringify(properties[name]) !== JSON.stringify(field))
+      return { schema, shapes: "" };
+    properties[name] = field;
+  }
+  const required = Object.keys(properties).filter((name) => parts.every((p) => p.required?.includes(name)));
+  const shape = (part: (typeof parts)[number]) => {
+    const [must, may] = [true, false].map((asked) =>
+      Object.keys(part.properties).filter((name) => (part.required ?? []).includes(name) === asked),
+    ) as [string[], string[]];
+    return `${must.join(" with ")}${may.length ? ` (and any of ${may.join(", ")})` : ""}`;
+  };
+  return {
+    schema: { type: "object", properties, required, additionalProperties: false },
+    shapes: `Give one of these sets of inputs, never a mixture: ${parts.map(shape).join("; or ")}.`,
+  };
+}
+
 /** Where in a record something is, by the names that lead to it. */
 function placesOf(is: (part: Schema) => boolean, schema: Schema, path: string[] = []): string[] {
   const parts = [schema, ...((schema.allOf ?? schema.anyOf ?? []) as Schema[])];
@@ -215,12 +245,15 @@ function compile(
   const bodyRequired = raw.requestBody?.required ?? false;
   let body: Operation["body"] = "none";
   let bodyFields: string[] | null = [];
+  let shapes = "";
   if (content["application/json"]) {
     body = "json";
-    const schema = inline(content["application/json"].schema ?? {}, all);
+    const given = inline(content["application/json"].schema ?? {}, all);
+    const { schema, ...found } = bodyRequired ? bodyOf(given) : { schema: given, shapes: "" };
     const clash = isObject(schema) && Object.keys(schema.properties).some((name) => name in properties);
     if (isObject(schema) && !clash) {
       bodyFields = Object.keys(schema.properties);
+      shapes = found.shapes;
       Object.assign(properties, schema.properties);
       if (bodyRequired) required.push(...(schema.required ?? []));
     } else {
@@ -247,7 +280,7 @@ function compile(
   const answerTypes = Object.keys(success?.content ?? {});
   const json = success?.content?.["application/json"]?.schema;
   const { fields, lines, palettes, pictures, paged, listed } = answerOf(json && inline(json, all));
-  const description = raw.description ?? "";
+  const description = [raw.description, shapes].filter(Boolean).join(" ");
   const operation: Operation = {
     id,
     method: method.toUpperCase(),

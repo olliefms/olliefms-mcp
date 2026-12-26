@@ -251,6 +251,12 @@ exports[`the catalog > knows which operations are lasting 1`] = `
   "modules.connect",
   "modules.disconnect",
   "payAdjustments.void",
+  "payPlans.create",
+  "payPlans.minimumPay.delete",
+  "payPlans.minimumPay.put",
+  "payPlans.moveFromTerminals",
+  "payPlans.perDiem.put",
+  "payPlans.update",
   "payments.refund",
   "payments.void",
   "positions.send",
@@ -304,6 +310,7 @@ exports[`the catalog > knows which operations are read 1`] = `
   "accounting.previewBankImport",
   "bonusPrograms.preview",
   "hos.plan",
+  "payPlans.preview",
   "payments.match",
 ]
 `;

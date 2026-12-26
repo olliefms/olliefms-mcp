@@ -215,7 +215,7 @@ const DAYS_MISSED =
 
 const aboutMinimumPay = ({ id }: Operation) => {
   if (id === "settlements.update") return DAYS_MISSED;
-  const level = /^(settings|drivers)\.minimumPay\.(put|delete)$/.exec(id);
+  const level = /^(settings|drivers|payPlans)\.minimumPay\.(put|delete)$/.exec(id);
   if (!level) return "";
   const said = [
     "It changes what drivers are paid on every statement not yet approved: to change it from a new pay period on, the old period's statements are approved first. Send only what the person chose.",
@@ -227,9 +227,16 @@ const aboutMinimumPay = ({ id }: Operation) => {
     );
   if (level[1] === "drivers")
     said.push(
-      "Own terms count whole in place of the company's: with put, what the company has isn't filled in, and basis none leaves this driver without a minimum. delete gives a company driver the company's again, and leaves an owner-operator with none.",
+      "Own terms count whole in place of their pay plan's or the company's: with put, what those have isn't filled in, and basis none leaves this driver without a minimum. delete gives a company driver their pay plan's, else the company's again, and leaves an owner-operator with none.",
     );
-  else said.push("Without the company's terms, only drivers with terms of their own have a minimum.");
+  else if (level[1] === "payPlans")
+    said.push(
+      "A plan's terms count whole in place of the company's: with put, what the company has isn't filled in, and basis none leaves the company drivers on this plan without a minimum. delete gives them the company's. Drivers with terms of their own keep those. payPlans.preview shows whose pay a change would change (planId with minimumPay, null for delete): go through that with the person first.",
+    );
+  else
+    said.push(
+      "Without the company's terms, only drivers with terms of their own, or on a pay plan with terms, have a minimum.",
+    );
   return said.join(" ");
 };
 
@@ -237,7 +244,7 @@ const BONUS_SEEN =
   "seen is the amount the person was shown when they decided. When it is refused as bonus-changed, never just send the new amount: show it to them, with what changed, and let them decide again.";
 
 const BONUS_WHO =
-  "Unless who.classifications says otherwise only company drivers are in it, even when driverIds or fleetIds name others: they are left out without a word. null there means any.";
+  "Unless who.classifications says otherwise only company drivers are in it, even when driverIds, fleetIds or payPlanIds name others: they are left out without a word. null there means any.";
 const BONUS_PROMISE =
   "Drivers in it see its rules and description once it has begun, so it is a promise of pay. Read the rules back to the person in plain words, with an example in dollars, before you send them, and offer to try them first with bonusPrograms.preview. A rate by the mile is in dollars: 2 cents is 0.02. Never make a bonus depend on not reporting an injury, an accident or a defect: that can be against federal rules.";
 
@@ -269,12 +276,11 @@ const aboutBonuses = ({ id }: Operation) => {
 
 /** What a refusal asks for that only a person can say. An agent could take it for its own to send. */
 const forAPerson = (operation: Operation, input: Record<string, unknown>, { problem }: RefusedError) => {
-  if (
-    operation.bodyFields?.includes("acceptTaxRisk") &&
-    input.funding === "from_total" &&
-    !input.acceptTaxRisk
-  )
-    return TAX_RISK;
+  // payPlans.preview takes the terms in perDiem.
+  const terms = (operation.bodyFields?.includes("perDiem") ? input.perDiem : input) as
+    | typeof input
+    | undefined;
+  if (terms?.funding === "from_total" && !terms.acceptTaxRisk) return TAX_RISK;
   if (String(problem.type).endsWith("/minimum-pay-review") && !problem.rateMissing) return DAYS_MISSED;
   if (String(problem.type).endsWith("/bonus-changed")) return BONUS_SEEN;
   return null;
@@ -341,9 +347,38 @@ const aboutPlaces = ({ id, answerFields }: Operation) =>
     ? "near is a town the truck was in or near at position.recordedAt, up to 50 miles off and perhaps in the next state: say near it, not in it. Null when no town is that close. How far a truck still has to go, and how long that is to drive, is in trips.route of its trip, where it is known."
     : "";
 
+const PLAN_TRIED =
+  "Try it first with payPlans.preview, show the person each driver whose pay would change, from what to what, and make the change only when they agree.";
+const PLAN_CHANGED =
+  "Days on per diem and a minimum that are on no approved statement yet are paid as the new plan has them, or not at all if it has none, so the last period's statements are best approved first. Trips already dispatched keep their rates.";
+const FIRST_PLAN =
+  "It ends paying by terminal for good. Before it: any import from OllieFMS v2 has to be finished, since it is refused afterwards, and payPlans.preview with fromTerminals true has to come back with changed empty for every driver. Tell the person that it can't be taken back, and that from then on moving a driver to another terminal no longer changes their pay.";
+
+const aboutPayPlans = ({ id, input }: Operation) => {
+  switch (id) {
+    case "payPlans.preview":
+      return 'Nothing is saved. A driver whose changed is empty is only on another plan, or on it by another choice, for the same pay. With many drivers the answer is long: ask for "fields" such as drivers.name, drivers.changed, drivers.before.payRates, drivers.after.payRates and unchanged. It compares the terms, not amounts: where perDiem or minimumPay is in changed, say also that days on no approved statement yet are paid by the new terms.';
+    case "payPlans.create":
+      return `While payPlans.list, with archived any, is empty, this also moves the company to pay plans: do that only when the person asked for it. ${FIRST_PLAN} A rate left out isn't set, and isn't filled in from another plan: name what is missing to the person. copyFrom takes everything along that you don't send, per diem and minimum pay included, so read those to the person too. isDefault true pays everyone by it who has no plan of their own or their fleet's: rather create it without, then try isDefault with payPlans.preview.`;
+    case "payPlans.update":
+      return `It changes what everyone on the plan is paid. ${PLAN_TRIED} New rates count for trips dispatched from then on, and a new paySchedule for statements started after it. A rate of null is no longer paid at all. isDefault true moves everyone to it who has no plan of their own or their fleet's. ${PLAN_CHANGED}`;
+    case "payPlans.moveFromTerminals":
+      return `Only when the person asked for it. ${FIRST_PLAN} Afterwards tell them which plans were made, and who is in withoutTerminal: those have no rates but their own, and need a plan chosen for them.`;
+    case "payPlans.perDiem.put":
+      return `${PLAN_TRIED} There the terms go in perDiem, with the planId.`;
+    case "drivers.pay":
+      return "How they are paid now. For what a trip pays, read the trip: it keeps the rates it was dispatched with. A null rate isn't set anywhere, so say that it is missing, not that it is 0.";
+  }
+  if (id === "terminals.update" || id === "terminals.perDiem.put")
+    return "In a company with pay plans the pay settings of a terminal are those of the plan it became, for everyone on that plan. Read payPlans.list first, and where there are any change the plan instead.";
+  if (/^(drivers|fleets)\.update$/.test(id) && input.properties?.payPlanId)
+    return `payPlanId decides how ${id === "fleets.update" ? "the fleet's drivers with no plan of their own" : "the driver"} are paid${id === "fleets.update" ? "" : ", and so can another fleetId, or none, where the fleet has a plan"}. ${PLAN_TRIED} ${PLAN_CHANGED}`;
+  return "";
+};
+
 const aboutFleets = ({ id }: Operation) =>
   id === "fleets.addMembers"
-    ? "Read each one's fleetId first, and tell the person who would leave another fleet by this. Trips are listed by the fleet that their truck or either driver is in now, so past trips show under the new fleet too, and still under the old one while the truck or the other driver is in it."
+    ? "Read each one's fleetId first, and tell the person who would leave another fleet by this. Trips are listed by the fleet that their truck or either driver is in now, so past trips show under the new fleet too, and still under the old one while the truck or the other driver is in it. Where either fleet has a payPlanId, drivers with none of their own are paid by another plan from then on: say so, and what changes, before you move them."
     : "";
 
 /** Where the times of a trip come from, which agents have worked out by hand. */
@@ -426,6 +461,7 @@ const describe = (operation: Operation) =>
     aboutLook(operation),
     aboutPerDiem(operation),
     aboutMinimumPay(operation),
+    aboutPayPlans(operation),
     aboutMiles(operation),
     aboutHours(operation),
     aboutTablets(operation),

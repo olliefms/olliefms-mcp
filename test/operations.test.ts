@@ -25,14 +25,24 @@ describe("the catalog", () => {
     expect(input.properties).not.toHaveProperty("body");
     expect(input.required).toEqual(["id"]);
     const takesBody = [...withCredentials.operations.values()].filter((o) => o.input.properties?.body);
-    // Each of these takes one of several shapes.
+    // One takes whatever a module has, the other two things by the same name.
     expect(takesBody.map((o) => o.id).sort()).toMatchInlineSnapshot(`
       [
-        "devices.createPairingCode",
         "idp.clients.create",
         "modules.settings.put",
       ]
     `);
+  });
+
+  it("puts the shapes a body can have in one, and says which go together", () => {
+    const { input, bodyFields, description } = operation("payPlans.preview");
+    expect(bodyFields).toEqual(expect.arrayContaining(["driverIds", "fleetId", "planId", "fromTerminals"]));
+    expect(input.required).toEqual([]);
+    expect(description).toContain(
+      "never a mixture: driverIds with payPlanId; or fleetId with payPlanId; or planId",
+    );
+    // The API says that these terms may be null, which only holds for them as a field.
+    expect(operation("drivers.minimumPay.put").input.required).toEqual(["id", "basis"]);
   });
 
   it("writes every reference out", () => {

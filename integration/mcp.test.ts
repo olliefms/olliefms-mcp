@@ -829,6 +829,55 @@ it("groups drivers in a fleet and lists by it", async () => {
   expect(zone.json(), zone.text).toHaveProperty("source");
 });
 
+it("moves a company to pay plans, and shows whose pay a change would change", async () => {
+  const run = async (tool: string, operation: string, input: object = {}) => {
+    const said = await use(owner, tool, { operation, input });
+    expect(said.failed, said.text).toBe(false);
+    return said.json();
+  };
+  const read = (operation: string, input?: object) => run("read_data", operation, input);
+  const lasting = (operation: string, input?: object) => run("make_lasting_change", operation, input);
+  // Moving can be done once, so a server used before has been moved already.
+  if (!(await read("payPlans.list", { archived: "any" })).items.length) {
+    const tried = await read("payPlans.preview", { fromTerminals: true });
+    expect(tried.drivers.filter((d: { changed: string[] }) => d.changed.length)).toEqual([]);
+    expect((await read("payPlans.list", { archived: "any" })).items).toEqual([]);
+    const early = await use(owner, "make_change", { operation: "payPlans.moveFromTerminals", input: {} });
+    expect(early.text).toContain("make_lasting_change");
+    expect(await lasting("payPlans.moveFromTerminals")).toMatchObject({ moved: true });
+  }
+  const plan = await lasting("payPlans.create", {
+    name: `Trainees ${Date.now()}`,
+    payRates: { payMethod: "per_mile", loadedRatePerMile: 0.45 },
+  });
+  const driver = await run("make_change", "drivers.create", { name: "Penny Plan" });
+  const change = { driverIds: [driver.id], payPlanId: plan.id };
+  const tried = await read("payPlans.preview", change);
+  expect(tried.drivers).toMatchObject([
+    { name: "Penny Plan", after: { payRates: { loadedRatePerMile: 0.45 }, payPlan: { chosenBy: "driver" } } },
+  ]);
+  const short = await use(owner, "read_data", {
+    operation: "payPlans.preview",
+    input: change,
+    fields: ["drivers.name", "drivers.changed", "drivers.after.payRates", "unchanged"],
+  });
+  expect(Object.keys(short.json().drivers[0]).sort(), short.text).toEqual(
+    expect.arrayContaining(["after", "changed", "name"]),
+  );
+  expect((await read("drivers.pay", { id: driver.id })).payPlan?.id).not.toBe(plan.id);
+  await run("make_change", "drivers.update", { id: driver.id, payPlanId: plan.id });
+  expect(await read("drivers.pay", { id: driver.id })).toMatchObject({
+    payPlan: { id: plan.id, chosenBy: "driver" },
+    rateSources: { loadedRatePerMile: "plan" },
+  });
+  expect((await use(owner, "drivers_list", { payPlanId: plan.id })).json().items).toMatchObject([
+    { id: driver.id },
+  ]);
+  expect(await lasting("payPlans.minimumPay.put", { id: plan.id, basis: "pay", amount: 900 })).toMatchObject({
+    effective: { amount: 900 },
+  });
+});
+
 it("sets up a bonus, and pays it when a person approves what they saw", async () => {
   const lasting = (operation: string, input: object) =>
     use(owner, "make_lasting_change", { operation, input });
