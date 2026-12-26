@@ -47,6 +47,12 @@ const LASTING_IDS = new Set([
   "drivers.perDiem.put",
   "settings.minimumPay.put",
   "drivers.minimumPay.put",
+  // A promise to drivers, and what is paid on it.
+  "bonusPrograms.create",
+  "bonusPrograms.update",
+  "bonusAwards.decide",
+  "bonusAwards.undo",
+  "bonusAwards.keep",
   // All of a company's records at once. It can't be undone.
   "v2Import.import",
   "webhooks.retryDelivery",
@@ -66,7 +72,7 @@ const LASTING_IDS = new Set([
 // These use DELETE to put something back.
 const RESTORES = /^(reinstate|reopen|undispatch|resume|unsuppress)$/;
 // These ask a question with a POST.
-const ASKS = new Set(["accounting.previewBankImport", "hos.plan", "payments.match"]);
+const ASKS = new Set(["accounting.previewBankImport", "bonusPrograms.preview", "hos.plan", "payments.match"]);
 
 export function riskOf(id: string, method: string): Risk {
   if (method === "get" || ASKS.has(id)) return "read";
