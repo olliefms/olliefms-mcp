@@ -741,7 +741,7 @@ export function instructions({ caller, knowledge, all }: ToolContext, skills: bo
     "Times are UTC unless a field says otherwise; show them in the place's own time zone. Look records up rather than guess an id.",
     // Servers before 176c44e have no total.
     [...knowledge.catalog.operations.values()].some((o) => o.paged && o.queryParams.includes("total"))
-      ? "To say how many there are, ask a list that takes total for total true with limit 1, with the same filters. Don't count a page: there may be more."
+      ? "To say how many there are, ask a list that takes total for total true with limit 1, with the same filters. It counts what your person may see. For a list without total, follow nextCursor to the end: one page may not be all."
       : "",
     "When the person would rather look than read, use the show_ tools you have.",
     skills

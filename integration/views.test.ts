@@ -92,6 +92,7 @@ it("shows a list to page, sort and select from", async () => {
   const names = () => view.locator("tbody tr td:nth-child(2)").allTextContents();
   await view.locator("tbody tr").nth(1).waitFor();
   expect(await names()).toHaveLength(2);
+  await view.getByText("2 of 3 shown").waitFor();
   await view.getByRole("button", { name: "Show more" }).click();
   await view.locator("tbody tr").nth(2).waitFor();
   expect((await names()).sort()).toEqual([NASTY, `A ${run}`, `B ${run}`].sort());
@@ -111,6 +112,23 @@ it("shows a list to page, sort and select from", async () => {
   expect(await view.getByRole("checkbox", { name: `Select A ${run}` }).isChecked()).toBe(true);
   expect(await refresh.evaluate((b) => b === document.activeElement)).toBe(true);
   expect(await view.locator("img").count()).toBe(0);
+});
+
+it("goes on from a table opened part of the way down a list", async () => {
+  for (const n of [1, 2, 3, 4]) await ollie.customers.create({ name: `Way${run} ${n}` });
+  const view = await open("show_records", {
+    title: "Customers",
+    operation: "customers.list",
+    input: { q: `Way${run}`, limit: 1, offset: 1 },
+    columns: ["name"],
+  });
+  const names = () => view.locator("tbody tr td:nth-child(2)").allTextContents();
+  await view.getByText("1 of 4 shown").waitFor();
+  await view.getByRole("button", { name: "Show more" }).click();
+  await expect.poll(names).toEqual([`Way${run} 2`, `Way${run} 3`]);
+  await view.getByRole("button", { name: "Refresh" }).click();
+  await expect.poll(names).toEqual([`Way${run} 2`, `Way${run} 3`]);
+  await view.getByText("2 of 4 shown").waitFor();
 });
 
 it("says what a table can't show", async () => {

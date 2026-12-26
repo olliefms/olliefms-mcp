@@ -92,7 +92,9 @@ function records(view: View & { view: "records" }): Child[] {
   const said = () => {
     count.textContent = picked.size
       ? `${picked.size} selected. Your assistant can see which.`
-      : `${view.rows.length}${view.nextCursor ? "+" : ""} shown`;
+      : (view.total ?? 0) > view.rows.length
+        ? `${view.rows.length} of ${view.total} shown`
+        : `${view.rows.length}${view.nextCursor ? "+" : ""} shown`;
   };
   const tellPicked = () => {
     const chosen = view.rows.filter((r) => picked.has(String(r.id)));
@@ -157,7 +159,9 @@ function records(view: View & { view: "records" }): Child[] {
     return el("th", { scope: "col" }, button);
   });
   const page = async (cursor?: string) => {
-    const input = { ...(asked.input as object | undefined), ...(cursor && { cursor }) };
+    // A list takes a cursor or an offset, not both. The cursor goes on from where the offset began.
+    const { offset, ...rest } = (asked.input ?? {}) as Record<string, unknown>;
+    const input = cursor ? { ...rest, cursor } : { ...rest, ...(offset !== undefined && { offset }) };
     return (await call("show_records", { ...asked, input })).structuredContent as typeof view;
   };
   const more = action("Show more", status, async () => {

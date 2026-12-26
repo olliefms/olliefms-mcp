@@ -18,7 +18,14 @@ export type View = {
   /** What the agent is told, for a program that gives it this in place of the text. */
   note?: string;
 } & (
-  | { view: "records"; columns: string[]; rows: Record<string, unknown>[]; nextCursor: string | null }
+  | {
+      view: "records";
+      columns: string[];
+      rows: Record<string, unknown>[];
+      nextCursor: string | null;
+      /** How many match on all pages, where the list says. Only counted for a first page. */
+      total?: number;
+    }
   | {
       view: "trip";
       trip: Record<string, unknown>;
@@ -156,10 +163,15 @@ export function registerViews(server: McpServer, box: Toolbox, all: boolean): vo
           return failure(
             `Not a field of ${found.id}: ${wrong.join(", ")}. Its fields: ${found.answerFields.join(", ")}`,
           ) as CallToolResult;
-        const answer = await box.answer(found, input, ctx.mcpReq.signal);
+        const counts = found.queryParams.includes("total") && !input.cursor;
+        const answer = await box.answer(found, counts ? { total: true, ...input } : input, ctx.mcpReq.signal);
         if ("content" in answer) return answer as CallToolResult;
         if (answer.kind !== "json") return failure(`${found.id} gave no records.`) as CallToolResult;
-        const { items, nextCursor } = answer.value as { items: unknown[]; nextCursor?: string | null };
+        const { items, nextCursor, total } = answer.value as {
+          items: unknown[];
+          nextCursor?: string | null;
+          total?: number;
+        };
         const said = jsonResult(found, answer, columns);
         if (said.isError)
           return failure(
@@ -182,6 +194,7 @@ export function registerViews(server: McpServer, box: Toolbox, all: boolean): vo
             columns,
             rows,
             nextCursor: nextCursor ?? null,
+            ...(total !== undefined && { total }),
           },
           said,
           "give it to them in words.",
