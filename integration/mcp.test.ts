@@ -868,6 +868,7 @@ it("moves a company to pay plans, and shows whose pay a change would change", as
   expect(Object.keys(short.json().drivers[0]).sort(), short.text).toEqual(["after", "changed", "name"]);
   expect(Object.keys(short.json().drivers[0].after)).toEqual(["payRates"]);
   expect((await read("drivers.pay", { id: driver.id })).payPlan?.id).not.toBe(plan.id);
+  const began = new Date(Date.now() - 20 * 86_400_000).toISOString().slice(0, 10);
   await run("make_change", "drivers.update", { id: driver.id, payPlanId: plan.id });
   expect(await read("drivers.pay", { id: driver.id })).toMatchObject({
     payPlan: { id: plan.id, chosenBy: "driver" },
@@ -876,8 +877,27 @@ it("moves a company to pay plans, and shows whose pay a change would change", as
   expect((await use(owner, "drivers_list", { payPlanId: plan.id })).json().items).toMatchObject([
     { id: driver.id },
   ]);
-  expect(await lasting("payPlans.minimumPay.put", { id: plan.id, basis: "pay", amount: 900 })).toMatchObject({
+  expect(
+    await lasting("payPlans.minimumPay.put", { id: plan.id, basis: "pay", amount: 900, startsOn: began }),
+  ).toMatchObject({
     effective: { amount: 900 },
+  });
+  // The example in the skill driver-pay-plans: a fleet's plan reaches a driver once theirs is cleared.
+  const dedicated = await lasting("payPlans.create", { name: `Dedicated ${Date.now()}`, copyFrom: plan.id });
+  await lasting("payPlans.minimumPay.put", { id: dedicated.id, basis: "pay", amount: 1750, per: "week" });
+  const fleet = await run("make_change", "fleets.create", {
+    name: `Dedicated ${Date.now()}`,
+    payPlanId: dedicated.id,
+  });
+  // It keeps the day the copied minimum began, unless told another.
+  expect((await read("payPlans.minimumPay.get", { id: dedicated.id })).own.startsOn).toBe(began);
+  await run("make_change", "fleets.addMembers", { id: fleet.id, driverIds: [driver.id] });
+  expect((await read("drivers.pay", { id: driver.id })).payPlan).toMatchObject({ id: plan.id });
+  await run("make_change", "drivers.update", { id: driver.id, payPlanId: null });
+  expect(await read("drivers.pay", { id: driver.id })).toMatchObject({
+    payPlan: { id: dedicated.id, chosenBy: "fleet" },
+    payRates: { loadedRatePerMile: 0.45 },
+    minimumPay: { amount: 1750, per: "week" },
   });
 });
 
