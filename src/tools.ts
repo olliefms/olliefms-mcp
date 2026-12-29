@@ -483,11 +483,11 @@ const aboutTolls = ({ id }: Operation) => {
   switch (id) {
     case "tolls.previewImport":
     case "tolls.import":
-      return "Send either csv, the file's text, or lines. A toll costs above zero, and money back is below: hold total and the first lines against the file before taking it in. In lines, leave out subtotals, balances and payments into the account (tolls.addPayment), which are no tolls.";
+      return "Send either csv, the file's text, or lines. A toll costs above zero, and money back is below: hold total and the first lines against the file before taking it in. In lines, leave out subtotals, balances and payments into the account (tolls.addPayment), which are no tolls; from a csv, payments are taken by themselves. occurredAt has the offset of the plaza's own clock, not Z; without a printed time send only occurredOn.";
     case "tolls.updateCharge":
       return "Whose a toll is, and whether it is ok or disputed, is for the person to say, never your own guess: once ok it can be booked, and come off an owner-operator's pay.";
     case "tolls.book":
-      return "Call it with dryRun true first, show the person the expenses it would make and what is left out, and call it again without only after their yes. evenIfEntered only when the person says that the expenses in perhapsEntered are for other tolls, or the money counts twice; otherwise tolls.putUnderExpense.";
+      return "Call it with dryRun true first, show the person the expenses it would make and what is left out, and call it again without only after their yes. evenIfEntered only when the person says that the expenses in perhapsEntered are for other tolls, or the money counts twice; otherwise tolls.putUnderExpense. It holds for all that the call books, so narrow the call to that trip, or truck and days.";
     case "tolls.createTag":
     case "tolls.updateTag":
       return "vehicles is the whole list and replaces what was there: when a transponder moves, keep the old vehicle with an until. Ask which vehicle it is in and since when, rather than working it out from the tolls.";
@@ -504,22 +504,26 @@ const aboutResults = ({ id }: Operation) =>
     : "";
 
 /** What a search finds it by. All of the above would match whatever anyone looks for. */
-const searchWords = (operation: Operation) =>
-  aboutHistory(operation)
-    ? " change history, audit log"
-    : operation.id === "trips.route"
-      ? " how far, miles left, distance, drive time to the next stop"
-      : operation.id === "trips.hoursPlan"
-        ? " eta, arrival time, on time or late"
-        : /^payPlans\.(list|create|preview|minimumPay\.put)$/.test(operation.id)
-          ? " terminal pay, weekly guarantee, dedicated account, group of drivers"
-          : operation.id === "performance.get"
-            ? " performance, results, kpi, dashboard, idle trucks, top customers, on-time percentage"
-            : operation.id === "carrierStatements.create"
-              ? " landstar, statement from the carrier we are leased to"
-              : operation.id === "carrierStatements.loads"
-                ? " loads the carrier underpaid"
-                : "";
+const SEARCH_WORDS: Record<string, string> = {
+  "trips.route": "how far, miles left, distance, drive time to the next stop",
+  "trips.hoursPlan": "eta, arrival time, on time or late",
+  "performance.get": "performance, results, kpi, dashboard, idle trucks, top customers, on-time percentage",
+  "carrierStatements.create": "landstar, statement from the carrier we are leased to",
+  "carrierStatements.loads": "loads the carrier underpaid",
+  "tolls.import": "bestpass, prepass, ezpass, e-zpass toll statement",
+  "tolls.totals": "what we spent, spend on tolls",
+  "expenses.create": "add a toll receipt",
+  "invoices.recordPayment": "add, enter a payment",
+};
+
+const searchWords = (operation: Operation) => {
+  const words = aboutHistory(operation)
+    ? "change history, audit log"
+    : /^payPlans\.(list|create|preview|minimumPay\.put)$/.test(operation.id)
+      ? "terminal pay, weekly guarantee, dedicated account, group of drivers"
+      : SEARCH_WORDS[operation.id];
+  return words ? ` ${words}` : "";
+};
 
 const describe = (operation: Operation) =>
   [
