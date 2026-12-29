@@ -237,7 +237,8 @@ describe("the toolbox", () => {
     expect(operation("performance.get").risk).toBe("read");
     const all = box(fakeFetch({}).fetch);
     expect(all.explainOperation(operation("performance.get"))).toContain("isn't profit");
-    for (const asked of ["how did we do last month", "company performance", "idle trucks"])
+    expect(all.search("expenses last month")[0]?.id).not.toBe("performance.get");
+    for (const asked of ["how did we do last month", "idle trucks", "top customers"])
       expect(
         all
           .search(asked)

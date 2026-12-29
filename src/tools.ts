@@ -460,7 +460,7 @@ actorKind and actorName say who acted: a user by name, a service (a program with
 
 const aboutResults = ({ id }: Operation) =>
   id === "performance.get"
-    ? "A group of figures that isn't there is one your person may not see, or one the company has switched off: it isn't zero. Revenue less spending isn't profit, as driver pay is in neither: accounting.profitAndLoss has that. Say how many loads lack revenue (loadsWithoutRevenue) and trips lack miles (tripsWithoutMiles) beside the figures they touch. previous is the same number of days just before, not the calendar month before. With many trucks the answer is long: ask for \"fields\" timeZone, current and previous first."
+    ? "A group of figures that isn't there is one your person may not see, or one the company has switched off: it isn't zero. Revenue less spending isn't profit, as driver pay is in neither. accounting.profitAndLoss has that, but in full only for months closed in the books. Say how many loads lack revenue (loadsWithoutRevenue) and trips lack miles (tripsWithoutMiles) beside the figures they touch. previous is the same number of days just before, not the calendar month before. With many trucks the answer is long: ask for \"fields\" timeZone, current and previous first."
     : "";
 
 /** What a search finds it by. All of the above would match whatever anyone looks for. */
@@ -474,7 +474,7 @@ const searchWords = (operation: Operation) =>
         : /^payPlans\.(list|create|preview|minimumPay\.put)$/.test(operation.id)
           ? " terminal pay, weekly guarantee, dedicated account, group of drivers"
           : operation.id === "performance.get"
-            ? " performance, results, kpi, dashboard, last week, last month, this year, idle trucks, top customers, on-time percentage"
+            ? " performance, results, kpi, dashboard, idle trucks, top customers, on-time percentage"
             : "";
 
 const describe = (operation: Operation) =>
