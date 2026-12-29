@@ -944,6 +944,30 @@ it("sets up a bonus, and pays it when a person approves what they saw", async ()
   const paid = await lasting("bonusAwards.decide", { decision: "approved", items: [{ ...item, seen: 300 }] });
   expect(paid.failed, paid.text).toBe(false);
   expect((await read("drivers.bonuses", { id: driverId })).decided).toMatchObject([{ amount: 300 }]);
+
+  // By the week, with a must that looks back further than the week.
+  const weekly = {
+    who: { driverIds: [driverId] },
+    musts: [{ measure: "preventable_accidents", goal: 0, days: 90 }],
+    base: { basis: "per_mile", rate: 0.05 },
+  };
+  const accident = await use(owner, "make_change", {
+    operation: "safetyRecords.create",
+    input: { driverId, kind: "accident", occurredOn: day(10), finding: "preventable" },
+  });
+  expect(accident.failed, accident.text).toBe(false);
+  const byWeek = await lasting("bonusPrograms.create", {
+    name: `Weekly safety ${Date.now()}`,
+    category: "safety",
+    period: "pay_period",
+    startsOn: day(1),
+    rules: weekly,
+  });
+  expect(byWeek.failed, byWeek.text).toBe(false);
+  const { current } = await read("drivers.bonuses", { id: driverId });
+  const [must] = current.find((one: { program: { id: string } }) => one.program.id === byWeek.json().id)
+    .result.musts;
+  expect(must).toMatchObject({ days: 90, met: false, clearOn: day(-80) });
 });
 
 it("leaves alone what the company has switched off", async () => {

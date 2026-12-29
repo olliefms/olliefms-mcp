@@ -206,6 +206,15 @@ describe("the toolbox", () => {
       expect(operation(id).risk, id).toBe("lasting");
     expect(about("bonusPrograms.update")).toContain("rules replaces them whole");
     expect(about("bonusPrograms.create")).toContain("only company drivers");
+    expect(about("bonusPrograms.create")).toContain("period pay_period");
+    for (const id of [
+      "payPlans.update",
+      "drivers.update",
+      "fleets.update",
+      "fleets.addMembers",
+      "settings.paySchedule.put",
+    ])
+      expect(about(id), id).toContain("approved first (bonusAwards.review)");
     expect(about("safetyRecords.update")).toContain("only as the person says it");
     expect(about("drivers.bonuses")).toContain("driverProfileId in me.get");
     const body = {
