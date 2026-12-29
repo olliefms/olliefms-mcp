@@ -479,6 +479,25 @@ const aboutCarrierStatements = ({ id }: Operation) => {
   }
 };
 
+const aboutTolls = ({ id }: Operation) => {
+  switch (id) {
+    case "tolls.previewImport":
+    case "tolls.import":
+      return "Send either csv, the file's text, or lines. A toll costs above zero, and money back is below: hold total and the first lines against the file before taking it in. In lines, leave out subtotals, balances and payments into the account (tolls.addPayment), which are no tolls.";
+    case "tolls.updateCharge":
+      return "Whose a toll is, and whether it is ok or disputed, is for the person to say, never your own guess: once ok it can be booked, and come off an owner-operator's pay.";
+    case "tolls.book":
+      return "Call it with dryRun true first, show the person the expenses it would make and what is left out, and call it again without only after their yes. evenIfEntered only when the person says that the expenses in perhapsEntered are for other tolls, or the money counts twice; otherwise tolls.putUnderExpense.";
+    case "tolls.createTag":
+    case "tolls.updateTag":
+      return "vehicles is the whole list and replaces what was there: when a transponder moves, keep the old vehicle with an until. Ask which vehicle it is in and since when, rather than working it out from the tolls.";
+    case "tolls.addPayment":
+      return "Never enter the same payment as an expense: the tolls it pays for are the cost.";
+    default:
+      return "";
+  }
+};
+
 const aboutResults = ({ id }: Operation) =>
   id === "performance.get"
     ? "A group of figures that isn't there is one your person may not see, or one the company has switched off: it isn't zero. Revenue less spending isn't profit, as driver pay is in neither. accounting.profitAndLoss has that, but in full only for months closed in the books. Say how many loads lack revenue (loadsWithoutRevenue) and trips lack miles (tripsWithoutMiles) beside the figures they touch. previous is the same number of days just before, not the calendar month before. With many trucks the answer is long: ask for \"fields\" timeZone, current and previous first."
@@ -525,6 +544,7 @@ const describe = (operation: Operation) =>
     aboutHistory(operation),
     aboutResults(operation),
     aboutCarrierStatements(operation),
+    aboutTolls(operation),
     SOMEBODYS_WORD[operation.id],
   ]
     .filter((part, i, all) => part && all.indexOf(part) === i)

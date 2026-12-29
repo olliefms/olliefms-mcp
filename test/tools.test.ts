@@ -252,6 +252,14 @@ describe("the toolbox", () => {
     }
   });
 
+  it("shows what tolls would be booked before they are", () => {
+    const all = box(fakeFetch({}).fetch);
+    expect(operation("tolls.previewImport").risk).toBe("read");
+    expect(operation("tolls.undoImport").risk).toBe("lasting");
+    expect(all.explainOperation(operation("tolls.book"))).toContain("dryRun true first");
+    expect(all.explainOperation(operation("tolls.updateCharge"))).toContain("never your own guess");
+  });
+
   it("doesn't let figures be taken for more than they are", () => {
     expect(operation("performance.get").risk).toBe("read");
     const all = box(fakeFetch({}).fetch);

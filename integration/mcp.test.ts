@@ -1038,6 +1038,38 @@ it("enters a carrier's statement, and records it once it adds up", async () => {
   expect(undone.status).toBe("void");
 });
 
+it("takes in a toll file, and books what was checked", async () => {
+  const run = async (tool: string, operation: string, input: object) => {
+    const said = await use(owner, tool, { operation, input });
+    expect(said.failed, said.text).toBe(false);
+    return said.json();
+  };
+  const mark = Date.now();
+  const truckId = (await run("make_change", "trucks.create", { unitNumber: `TOLL-${mark}` })).id;
+  const { id } = await run("make_change", "tolls.createAccount", { name: `Tolls ${mark}` });
+  await run("make_change", "tolls.createTag", { accountId: id, number: `${mark}`, vehicles: [{ truckId }] });
+  const toll = { amount: 12.5, occurredOn: "2026-12-01", agency: "PTC", exitPlaza: "Valley Forge" };
+  const lines = [
+    { ...toll, tagNumber: `${mark}` },
+    { ...toll, tagNumber: "unknown", amount: 3 },
+  ];
+  expect(await run("read_data", "tolls.previewImport", { id, lines })).toMatchObject({
+    added: 2,
+    total: 15.5,
+  });
+  const taken = await run("make_change", "tolls.import", { id, lines });
+  const open = await run("read_data", "tolls.listCharges", { importId: taken.id, status: "unmatched" });
+  expect(open.items).toMatchObject([{ amount: 3 }]);
+  const book = (more: object) => run("make_change", "tolls.book", { importId: taken.id, ...more });
+  expect(await book({ dryRun: true })).toMatchObject({
+    groups: [{ expenseId: null, truckId, amount: 12.5 }],
+    left: { unmatched: 1 },
+  });
+  const { groups } = await book({});
+  const made = await run("read_data", "expenses.get", { id: groups[0].expenseId });
+  expect(made).toMatchObject({ category: "toll", status: "submitted" });
+});
+
 it("says how the company did, and nothing of it to a driver", async () => {
   const said = await use(owner, "read_data", { operation: "performance.get", input: { every: 14 } });
   expect(said.failed, said.text).toBe(false);
