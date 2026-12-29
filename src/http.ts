@@ -9,7 +9,8 @@ import type { SkillShelf } from "./skills.js";
 export async function startHttp(
   config: Config,
   shelf: SkillShelf,
-  log: (line: string) => void = (line) => console.error(line),
+  // One line for each, whatever an error or a request brought along.
+  log: (line: string) => void = (line) => console.error(line.replace(/[\r\n]+/g, " ")),
 ): Promise<{ server: Server; close(finishMs?: number): Promise<void> }> {
   const site: Site = servesMany(config) ? new Companies(config, shelf, log) : openSite(config, shelf, log);
 
