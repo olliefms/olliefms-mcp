@@ -970,6 +970,51 @@ it("sets up a bonus, and pays it when a person approves what they saw", async ()
   expect(must).toMatchObject({ days: 90, met: false, clearOn: day(-80) });
 });
 
+it("enters a carrier's statement, and records it once it adds up", async () => {
+  const run = async (tool: string, operation: string, input: object) => {
+    const said = await use(owner, tool, { operation, input });
+    expect(said.failed, said.text).toBe(false);
+    return said.json();
+  };
+  const change = (operation: string, input: object) => run("make_change", operation, input);
+  const mark = Date.now();
+  const customerId = (await change("customers.create", { name: `Carrier ${mark}` })).id;
+  const load = await change("loads.create", {
+    customerId,
+    customerRef: `FB${mark}`,
+    kind: "administrative",
+    rateItems: [{ type: "linehaul", description: "Our share", amount: 1000 }],
+  });
+  const day = new Date(Date.now() - 3 * 86_400_000).toISOString().slice(0, 10);
+  const lines = [
+    { description: "Linehaul", amount: 900, freightBill: `FB${mark}` },
+    { description: "Trailer insurance", amount: 50 },
+  ];
+  // The insurance with the wrong sign, as a paper prints it.
+  const draft = await change("carrierStatements.create", { customerId, periodEnd: day, netPay: 850, lines });
+  expect(draft.lines).toMatchObject([{ loadId: load.id, category: "linehaul" }, { amount: 50 }]);
+  const early = await use(owner, "make_lasting_change", {
+    operation: "carrierStatements.record",
+    input: { id: draft.id },
+  });
+  expect(early.failed).toBe(true);
+  expect(early.text).toContain("does_not_add_up");
+  const right = await change("carrierStatements.update", {
+    id: draft.id,
+    lines: [lines[0], { description: "Trailer insurance", amount: -50 }],
+  });
+  expect(right.checks.filter((check: { blocks: boolean }) => check.blocks)).toEqual([]);
+  expect(right.effects).toMatchObject({ onAccount: 900, expensesMade: 50 });
+  await run("make_lasting_change", "carrierStatements.record", { id: draft.id });
+  const { items } = await run("read_data", "carrierStatements.loads", { customerId, state: ["short"] });
+  expect(items).toMatchObject([{ loadId: load.id, quoted: 1000, paid: 900, difference: -100 }]);
+  const undone = await run("make_lasting_change", "carrierStatements.void", {
+    id: draft.id,
+    reason: "A test",
+  });
+  expect(undone.status).toBe("void");
+});
+
 it("says how the company did, and nothing of it to a driver", async () => {
   const said = await use(owner, "read_data", { operation: "performance.get", input: { every: 14 } });
   expect(said.failed, said.text).toBe(false);
