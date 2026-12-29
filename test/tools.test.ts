@@ -233,6 +233,25 @@ describe("the toolbox", () => {
     expect(JSON.stringify(content)).toContain("never just send the new amount");
   });
 
+  it("has a person say yes before a carrier's statement is recorded", async () => {
+    const all = box(fakeFetch({}).fetch);
+    const risks = ["preview", "create", "record", "void"].map(
+      (verb) => operation(`carrierStatements.${verb}`).risk,
+    );
+    expect(risks).toEqual(["read", "change", "lasting", "lasting"]);
+    expect(all.explainOperation(operation("carrierStatements.create"))).toContain("below zero");
+    expect(all.search("landstar statement")[0]?.id).toBe("carrierStatements.create");
+    // A fleet that pays its own people, and a broker who paid too little.
+    for (const query of [
+      "contractor pay",
+      "owner operator settlement",
+      "settlement statement",
+      "short paid",
+    ]) {
+      expect(all.search(query)[0]?.id, query).not.toContain("carrierStatements");
+    }
+  });
+
   it("doesn't let figures be taken for more than they are", () => {
     expect(operation("performance.get").risk).toBe("read");
     const all = box(fakeFetch({}).fetch);

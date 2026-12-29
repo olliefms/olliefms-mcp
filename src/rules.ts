@@ -62,6 +62,8 @@ const LASTING_IDS = new Set([
   "bonusAwards.decide",
   "bonusAwards.undo",
   "bonusAwards.keep",
+  // A payment, approved expenses and what a load still owes, all at once.
+  "carrierStatements.record",
   // All of a company's records at once. It can't be undone.
   "v2Import.import",
   "webhooks.retryDelivery",
@@ -84,6 +86,7 @@ const RESTORES = /^(reinstate|reopen|undispatch|resume|unsuppress)$/;
 const ASKS = new Set([
   "accounting.previewBankImport",
   "bonusPrograms.preview",
+  "carrierStatements.preview",
   "hos.plan",
   "payments.match",
   "payPlans.preview",
