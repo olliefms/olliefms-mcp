@@ -970,6 +970,17 @@ it("sets up a bonus, and pays it when a person approves what they saw", async ()
   expect(must).toMatchObject({ days: 90, met: false, clearOn: day(-80) });
 });
 
+it("says how the company did, and nothing of it to a driver", async () => {
+  const said = await use(owner, "read_data", { operation: "performance.get", input: { every: 14 } });
+  expect(said.failed, said.text).toBe(false);
+  const { current, previous, series } = said.json();
+  expect(series).toHaveLength(2);
+  expect(current).toMatchObject({ work: { trips: expect.any(Number) }, revenue: {}, spending: {} });
+  expect(Date.parse(current.from) - Date.parse(previous.to)).toBe(86_400_000);
+  const theirs = await use(driver, "read_data", { operation: "performance.get", input: {} });
+  expect(theirs.failed).toBe(true);
+});
+
 it("leaves alone what the company has switched off", async () => {
   const said = await use(owner, "make_lasting_change", {
     operation: "settings.features.update",

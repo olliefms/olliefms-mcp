@@ -233,6 +233,21 @@ describe("the toolbox", () => {
     expect(JSON.stringify(content)).toContain("never just send the new amount");
   });
 
+  it("doesn't let figures be taken for more than they are", () => {
+    expect(operation("performance.get").risk).toBe("read");
+    const all = box(fakeFetch({}).fetch);
+    expect(all.explainOperation(operation("performance.get"))).toContain("isn't profit");
+    expect(all.search("expenses last month")[0]?.id).not.toBe("performance.get");
+    for (const asked of ["how did we do last month", "idle trucks", "top customers"])
+      expect(
+        all
+          .search(asked)
+          .slice(0, 5)
+          .map((o) => o.id),
+        asked,
+      ).toContain("performance.get");
+  });
+
   it("has a person say how many days a driver missed", async () => {
     const guard = "send only what they say";
     const refused = async (more: object) => {
