@@ -245,17 +245,19 @@ const BONUS_SEEN =
 
 const BONUS_WHO =
   "For a group, such as the drivers on one customer's work, name their fleet in fleetIds: there is nothing for a terminal. Unless who.classifications says otherwise only company drivers are in it, even when driverIds, fleetIds or payPlanIds name others: they are left out without a word. null there means any.";
+const BONUS_PERIOD =
+  "For a weekly bonus use period pay_period, each driver's own pay period, not a pay adjustment by hand every week. days on a must looks back that far, such as no preventable accident in 90 days, and records from before the program count.";
 const BONUS_PROMISE =
   "Drivers in it see its rules and description once it has begun, so it is a promise of pay. Read the rules back to the person in plain words, with an example in dollars, before you send them, and offer to try them first with bonusPrograms.preview. A rate by the mile is in dollars: 2 cents is 0.02. Never make a bonus depend on not reporting an injury, an accident or a defect: that can be against federal rules.";
 
 const aboutBonuses = ({ id }: Operation) => {
   switch (id) {
     case "bonusPrograms.preview":
-      return BONUS_WHO;
+      return `${BONUS_WHO} ${BONUS_PERIOD}`;
     case "bonusPrograms.update":
       return `rules replaces them whole, and what is left out goes back to its default, musts and maxAmount included: read bonusPrograms.get first and send all of next.rules where there is one, otherwise all of rules, with the change. Drivers don't see new rules before they count, so somebody has to tell them. ${BONUS_WHO} ${BONUS_PROMISE}`;
     case "bonusPrograms.create":
-      return `${BONUS_WHO} ${BONUS_PROMISE}`;
+      return `${BONUS_WHO} ${BONUS_PERIOD} ${BONUS_PROMISE}`;
     case "bonusAwards.undo":
       return "Only when the person says so, with their reason. The approval was told to the driver and this isn't: say so, so that somebody tells them.";
     case "bonusAwards.decide":
@@ -265,7 +267,7 @@ const aboutBonuses = ({ id }: Operation) => {
     case "trips.excuseForBonus":
       return "Only when the person says that the driver couldn't help it, and why. The driver reads the reason.";
     case "drivers.bonuses":
-      return "For the bonuses of the person you act for, id is driverProfileId in me.get. soFar is as things stand and can still change: it isn't paid until the office approves it.";
+      return "For the bonuses of the person you act for, id is driverProfileId in me.get. soFar is as things stand and can still change: it isn't paid until the office approves it. For a must that was missed over so many days, clearOn is the day they are clear again if nothing more happens.";
     case "safetyRecords.create":
     case "safetyRecords.update":
       return "It goes on the driver's record. finding is the company's judgement and can earn the driver a bonus or cost them one, and until there is one the bonus waits: send one only as the person says it, and leave it out until then.";
@@ -361,7 +363,7 @@ const aboutPayPlans = ({ id, input }: Operation) => {
     case "payPlans.create":
       return `While payPlans.list, with archived any, is empty, this also moves the company to pay plans: do that only when the person asked for it. ${FIRST_PLAN} A rate left out isn't set, and isn't filled in from another plan: name what is missing to the person. copyFrom takes everything along that you don't send, per diem and minimum pay included, so read those to the person too. isDefault true pays everyone by it who has no plan of their own or their fleet's: rather create it without, then try isDefault with payPlans.preview.`;
     case "payPlans.update":
-      return `It changes what everyone on the plan is paid. ${PLAN_TRIED} New rates count for trips dispatched from then on, but a minimum in miles with no ratePerMile of its own pays its missing miles at the new loadedRatePerMile on every statement not yet approved, which the preview doesn't show. A new paySchedule counts for statements started after it. A rate of null is no longer paid at all. isDefault true moves everyone to it who has no plan of their own or their fleet's. ${PLAN_CHANGED}`;
+      return `It changes what everyone on the plan is paid. ${PLAN_TRIED} New rates count for trips dispatched from then on, but a minimum in miles with no ratePerMile of its own pays its missing miles at the new loadedRatePerMile on every statement not yet approved, which the preview doesn't show. A new paySchedule counts for statements started after it, and bonuses by the pay period that nobody has decided yet are counted anew by it, so those are best approved first (bonusAwards.review). A rate of null is no longer paid at all. isDefault true moves everyone to it who has no plan of their own or their fleet's. ${PLAN_CHANGED}`;
     case "payPlans.moveFromTerminals":
       return `Only when the person asked for it. ${FIRST_PLAN} Afterwards tell them which plans were made, and who is in withoutTerminal: those have no rates but their own, and need a plan chosen for them. Every driver who isn't on the company's plan now has a payPlanId of their own, which wins over a fleet's: before a fleet or another company plan can decide their pay, it has to be cleared (drivers.update, payPlanId null).`;
     case "payPlans.perDiem.put":
@@ -391,7 +393,7 @@ const aboutTerminalPay = ({ id }: Operation) => {
 
 const aboutFleets = ({ id }: Operation) =>
   id === "fleets.addMembers"
-    ? "Read each one's fleetId first, and tell the person who would leave another fleet by this. Trips are listed by the fleet that their truck or either driver is in now, so past trips show under the new fleet too, and still under the old one while the truck or the other driver is in it. Where either fleet has a payPlanId, drivers with none of their own are paid by another plan from then on: say so, and what changes, before you move them. payPlans.preview shows it with those driverIds and the new fleet's payPlanId, null where it has none."
+    ? "Read each one's fleetId first, and tell the person who would leave another fleet by this. Trips are listed by the fleet that their truck or either driver is in now, so past trips show under the new fleet too, and still under the old one while the truck or the other driver is in it. Where either fleet has a payPlanId, drivers with none of their own are paid by another plan from then on: say so, and what changes, before you move them. payPlans.preview shows it with those driverIds and the new fleet's payPlanId, null where it has none. Bonuses for a fleet or plan no longer count somebody who left it, not even for weeks gone by that nobody has approved: have those approved first."
     : "";
 
 /** Where the times of a trip come from, which agents have worked out by hand. */
