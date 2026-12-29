@@ -22,14 +22,14 @@ Do this before the pay statements are approved, so that a bonus isn't left for t
 3. Send what they decided with `bonusAwards.decide`, `seen` being the very amount you showed (null where none could be worked out). Declining, or paying another amount, needs a `reason` in their words: the driver reads it. An approval tells the driver at once.
 4. `bonus-changed` means that a record changed since: read the list again and show the new amount before you send it.
 
-In a `result`, `cut` means that only part of a pay period counts, so set amounts are for that part. `clearOn` is the first day a driver who missed a must over so many days is clear again if nothing more happens: say it when somebody asks why a driver got nothing.
+In a `result`, `cut` means that only part of a pay period counts, so set amounts are for that part. `clearOn` is the first day a driver who missed a must over so many days is clear again if nothing more happens. A period that ends that day or later pays again, all of its miles included. Say it when somebody asks why a driver got nothing.
 
 A late stop or late paperwork the driver couldn't help is left out with `trips.excuseForBonus`, when the person says why. The driver reads that too.
 
 ## Setting one up
 
 1. Ask what it is for, who is in it, how long a period is, and what it pays. `musts` have to be met for anything to be paid. Each of the `extras` pays by itself, at the best step reached. For a group, such as the drivers on one customer's work, name their fleet in `fleetIds`: a bonus can't be for a terminal. If they have no fleet yet, make one (`fleets.create`, `fleets.addMembers`). Unless `classifications` in `who` says otherwise, only company drivers are in it, even when `driverIds`, `fleetIds` or `payPlanIds` name others: they are left out without a word. null there means any.
-   - `period` `pay_period` is each driver's own pay period, by the pay schedule of their pay plan or the company, and the week from Sunday to Saturday without one. So a weekly bonus goes on the statement of its week. Use it instead of adding a pay adjustment by hand every week. The monthly driver measures, such as fuel, can't be used with it.
+   - `period` `pay_period` is each driver's own pay period, by the pay schedule of their pay plan or the company, and the week from Sunday to Saturday without one. So a weekly bonus goes on the statement of its week. Read `paySchedule` in `drivers.pay` first: where it isn't weekly, set amounts, `maxAmount` and goals are for the longer period, so tell the person. Use it instead of adding a pay adjustment by hand every week. The monthly driver measures, such as fuel, can't be used with it.
    - `days` on a must looks back that far from the period's last day, such as no preventable accident in 90 days. It is only for what comes from the safety record. Records from before the program count too. A driver is clear again by the calendar: there is no status to switch.
 2. Try it with `bonusPrograms.preview`, where it may be used, on the last few months. Show who would have earned what and the total. If it is too long, ask for `fields` `["total", "waiting", "periods.from", "periods.total", "periods.items.driverName", "periods.items.result.amount"]`. `waiting` counts bonuses left out because something is missing, so the real cost can be higher. It takes no notice of `startsOn`: a real sign-on or referral bonus is only for drivers hired that day or later, so check it against the hire dates of those it was promised to. Nothing is saved.
 3. Read the rules back in plain words, with an example in dollars, and the first day. Rates by the mile are in dollars: 2 cents is 0.02.
@@ -40,11 +40,11 @@ A late stop or late paperwork the driver couldn't help is left out with `trips.e
 
 A dedicated fleet with a guarantee of $1,750 a week, and 5 cents a mile on top for whoever had no preventable accident in 90 days:
 
-1. The fleet has a pay plan of its own, with the minimum on it: see the skill `driver-pay-plans`. Read `payPlans.minimumPay.get`: with `countsBonuses` false the bonus comes on top.
+1. The fleet has a pay plan of its own, with a weekly `paySchedule` and the minimum on it: see the skill `driver-pay-plans`. Read `payPlans.minimumPay.get`: with `countsBonuses` false the bonus comes on top.
 2. The program has `period` `pay_period`, and in `rules`: `who` `{"fleetIds": ["..."]}`, `musts` `[{"measure": "preventable_accidents", "goal": 0, "days": 90}]`, `base` `{"basis": "per_mile", "rate": 0.05}`. `startsOn` is best the first day of a pay period: one that begins or ends inside a period is cut to it.
 3. Each week, approve the bonuses before the statements.
 
-**Finish the last weeks first.** What isn't decided yet goes by how things are now. So before a driver leaves the fleet or plan a program names, or a pay schedule changes, have the bonuses up to then approved: a driver who left is gone from the review. When a driver joins, the review also offers their weeks from before, up to 100 days back: show the person those apart, for they will usually want to decline them.
+**Finish the last weeks first.** What isn't decided yet goes by how things are now. So before a driver leaves the fleet or plan a program names, or a pay schedule changes, have the bonuses up to then approved: a driver who left is gone from the review. The period under way can't be approved yet, so make the change just after one ends. If it can't wait, tell the person that the driver's bonus from the old program for that period is lost, and that they can make up for it with `payAdjustments.create`. After a change of pay schedule, weeks that earned nothing are counted again in the new periods: have those that were already missed declined. When a driver joins, the review also offers their weeks from before, up to 100 days back: show the person those apart, for they will usually want to decline them.
 
 ## Safety records
 
