@@ -252,6 +252,30 @@ describe("the toolbox", () => {
     }
   });
 
+  it("shows what tolls would be booked before they are", () => {
+    const all = box(fakeFetch({}).fetch);
+    expect(operation("tolls.previewImport").risk).toBe("read");
+    expect(operation("tolls.undoImport").risk).toBe("lasting");
+    expect(all.explainOperation(operation("tolls.book"))).toContain("dryRun true first");
+    expect(all.explainOperation(operation("tolls.updateCharge"))).toContain("never your own guess");
+    const first = (query: string) => all.search(query)[0]?.id;
+    expect(first("ezpass statement")).toBe("tolls.import");
+    expect(first("prepass statement")).toBe("tolls.import");
+    const near = (query: string) =>
+      all
+        .search(query)
+        .slice(0, 3)
+        .map((o) => o.id);
+    expect(near("add payment")).toContain("invoices.recordPayment");
+    expect(near("add toll receipt")).toContain("expenses.create");
+    expect(
+      all
+        .search("how much did we spend on tolls")
+        .slice(0, 3)
+        .map((o) => o.id),
+    ).toContain("tolls.totals");
+  });
+
   it("doesn't let figures be taken for more than they are", () => {
     expect(operation("performance.get").risk).toBe("read");
     const all = box(fakeFetch({}).fetch);
