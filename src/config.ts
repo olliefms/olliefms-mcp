@@ -81,7 +81,8 @@ export function addressAt(config: Address, host: string | undefined): Address | 
   if (!asked.endsWith(suffix)) return null;
   const tenant = asked.slice(0, -suffix.length);
   if (!LABEL.test(tenant)) return null;
-  const fill = (address: string) => address.replace(TENANT, tenant);
+  // LABEL lets nothing through that this would change. It keeps the name a name if LABEL is ever loosened.
+  const fill = (address: string) => address.replace(TENANT, encodeURIComponent(tenant));
   return {
     url: fill(config.url),
     internalUrl: fill(config.internalUrl),

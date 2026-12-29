@@ -65,6 +65,23 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
+it("keeps each thing it logs on one line", async () => {
+  vi.stubGlobal("fetch", async () => {
+    throw new TypeError("refused\r\nPOST /mcp: made up");
+  });
+  const said = vi.spyOn(console, "error").mockImplementation(() => {});
+  const { server, close } = await startHttp({ ...many, port: 0 }, shelf);
+  stops.push(close);
+  const { port } = server.address() as AddressInfo;
+  await new Promise((resolve, reject) =>
+    request({ port, path: "/mcp", headers: { host: "north.fleets.example" } }, resolve)
+      .on("error", reject)
+      .end(),
+  );
+  expect(said.mock.calls).toEqual([[expect.stringContaining("refused POST /mcp: made up")]]);
+  said.mockRestore();
+});
+
 async function start(env: Record<string, string> = {}) {
   const lines: string[] = [];
   const config = { ...readConfig({ OLLIE_URL, ...env }), port: 0 };
