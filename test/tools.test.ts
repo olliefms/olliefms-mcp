@@ -240,8 +240,16 @@ describe("the toolbox", () => {
     );
     expect(risks).toEqual(["read", "change", "lasting", "lasting"]);
     expect(all.explainOperation(operation("carrierStatements.create"))).toContain("below zero");
-    expect(all.search("landstar settlement")[0]?.id).toBe("carrierStatements.create");
-    expect(all.search("driver settlements")[0]?.id).not.toContain("carrierStatements");
+    expect(all.search("landstar statement")[0]?.id).toBe("carrierStatements.create");
+    // A fleet that pays its own people, and a broker who paid too little.
+    for (const query of [
+      "contractor pay",
+      "owner operator settlement",
+      "settlement statement",
+      "short paid",
+    ]) {
+      expect(all.search(query)[0]?.id, query).not.toContain("carrierStatements");
+    }
   });
 
   it("doesn't let figures be taken for more than they are", () => {

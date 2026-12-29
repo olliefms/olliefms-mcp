@@ -459,7 +459,7 @@ actorKind and actorName say who acted: a user by name, a service (a program with
 };
 
 const STATEMENT_SIGNS =
-  "amount is what a line does to the net pay: below zero for what was taken off, though the paper often prints deductions without a minus. Send every line as printed, but no totals.";
+  "amount is what a line does to the net pay: below zero for what was taken off, though the paper often prints deductions without a minus. Send every line as printed, but no totals. kind is earning only for what a load paid or other income: a cost, escrow or advance is a deduction, and so is one given back, above zero, also when the line names a load.";
 const aboutCarrierStatements = ({ id }: Operation) => {
   switch (id) {
     case "carrierStatements.create":
@@ -467,13 +467,13 @@ const aboutCarrierStatements = ({ id }: Operation) => {
     case "carrierStatements.preview":
       return STATEMENT_SIGNS;
     case "carrierStatements.update":
-      return "lines and loads each replace all of theirs: read carrierStatements.get first, and send back every line with its loadId, its category and, as expenseIds, the ids in its expenses, and every load whose chosen is true. A treatment decides what happens to the company's money, and settle writes off what the carrier didn't pay: send only what the person chose.";
+      return "lines and loads each replace all of theirs: read carrierStatements.get first, and send back every line with all it has that this takes (kind, category, loadId, truckId, gross, percent and so on, and as expenseIds the ids in its expenses), and every load whose chosen is true. A loadId of null means no load: leave it out to have the load looked for again. A treatment decides what happens to the company's money, and settle writes off what the carrier didn't pay: send only what the person chose.";
     case "carrierStatements.record":
       return "Only after the person has seen the loads, checks and effects of carrierStatements.get, read just before, and said yes to them. It pays invoices, writes off what was settled and makes approved expenses, all at once. When it is refused, checks says what must be put right: don't choose a treatment or a category only to get it through.";
     case "carrierStatements.void":
       return "Only when the person says so, with their reason. The invoices it paid are owed again, and the expenses it made are gone.";
     case "carrierStatements.loads":
-      return "quoted is what the load's revenue lines come to here, paid what all recorded statements paid. missing only means that no recorded statement or other payment covers it: a statement may not have been entered yet, so don't say that the carrier hasn't paid.";
+      return "quoted is what the load's revenue lines come to here, paid what all recorded statements paid. missing only means that no recorded statement or other payment covers it: a statement may not have been entered yet, so don't say that the carrier hasn't paid. short stays short when the rest was written off or paid another way: read the load's invoice before claiming it. An empty list doesn't prove that nothing is owed, for it begins about a week before the first recorded statement.";
     default:
       return "";
   }
@@ -497,9 +497,9 @@ const searchWords = (operation: Operation) =>
           : operation.id === "performance.get"
             ? " performance, results, kpi, dashboard, idle trucks, top customers, on-time percentage"
             : operation.id === "carrierStatements.create"
-              ? " settlement statement, leased owner-operator, landstar, contractor pay"
+              ? " landstar, statement from the carrier we are leased to"
               : operation.id === "carrierStatements.loads"
-                ? " short paid, underpaid, not paid by the carrier"
+                ? " loads the carrier underpaid"
                 : "";
 
 const describe = (operation: Operation) =>

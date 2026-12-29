@@ -989,10 +989,23 @@ it("enters a carrier's statement, and records it once it adds up", async () => {
   const lines = [
     { description: "Linehaul", amount: 900, freightBill: `FB${mark}` },
     { description: "Trailer insurance", amount: 50 },
+    { description: "Scanning", amount: -2, kind: "deduction", category: "other", freightBill: `FB${mark}` },
+    {
+      description: "Toll paid back",
+      amount: 2,
+      kind: "deduction",
+      category: "toll",
+      freightBill: `FB${mark}`,
+    },
   ];
   // The insurance with the wrong sign, as a paper prints it.
   const draft = await change("carrierStatements.create", { customerId, periodEnd: day, netPay: 850, lines });
-  expect(draft.lines).toMatchObject([{ loadId: load.id, category: "linehaul" }, { amount: 50 }]);
+  expect(draft.lines).toMatchObject([
+    { loadId: load.id, category: "linehaul" },
+    { amount: 50 },
+    { kind: "deduction" },
+    { kind: "deduction", loadId: load.id },
+  ]);
   const early = await use(owner, "make_lasting_change", {
     operation: "carrierStatements.record",
     input: { id: draft.id },
@@ -1001,10 +1014,20 @@ it("enters a carrier's statement, and records it once it adds up", async () => {
   expect(early.text).toContain("does_not_add_up");
   const right = await change("carrierStatements.update", {
     id: draft.id,
-    lines: [lines[0], { description: "Trailer insurance", amount: -50 }],
+    // Sent back as they were read, but for the wrong one.
+    lines: draft.lines.map(
+      (line: Record<string, unknown> & { expenses: { expenseId: string }[] }, i: number) => {
+        const { id, loadNumber, categorySource, expenses, ...sent } = line;
+        return {
+          ...sent,
+          expenseIds: expenses.map((e) => e.expenseId),
+          ...(i === 1 ? { amount: -50, kind: "deduction", category: "insurance" } : {}),
+        };
+      },
+    ),
   });
   expect(right.checks.filter((check: { blocks: boolean }) => check.blocks)).toEqual([]);
-  expect(right.effects).toMatchObject({ onAccount: 900, expensesMade: 50 });
+  expect(right.effects).toMatchObject({ onAccount: 900, expensesMade: 52, costsRefunded: 2 });
   await run("make_lasting_change", "carrierStatements.record", { id: draft.id });
   const { items } = await run("read_data", "carrierStatements.loads", { customerId, state: ["short"] });
   expect(items).toMatchObject([{ loadId: load.id, quoted: 1000, paid: 900, difference: -100 }]);
