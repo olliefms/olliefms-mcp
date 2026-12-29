@@ -378,12 +378,14 @@ const aboutPayPlans = ({ id, input }: Operation) => {
 
 /** For an agent that learned to pay by terminal. Only where the server has pay plans, since it says to use them. */
 const aboutTerminalPay = ({ id }: Operation) => {
-  if (/^terminals\.(create|update|perDiem\.(get|put))$/.test(id))
-    return "A terminal is a place. What drivers are paid used to be set here, and now belongs to pay plans: read payPlans.list, with archived any, before you read or set any pay here. Where there are plans, the pay settings of a terminal are those of the plan it became, for everyone on that plan: change the plan instead. Moving a driver to another terminal doesn't change their pay then. Where there are none, the company still pays by terminal, and a change for everybody based at one can be made here. But never add or change a terminal to pay some drivers differently, such as those on one customer's work: that takes a fleet with a pay plan of its own. Suggest it, say that moving to pay plans can't be taken back, and wait for a yes. The skill driver-pay-plans has the steps.";
+  if (id === "terminals.perDiem.get")
+    return "What drivers are paid now belongs to pay plans, and no longer to terminals: read payPlans.list first. Where there are any, this is the per diem of the plan the terminal became.";
+  if (/^terminals\.(create|update|perDiem\.put)$/.test(id))
+    return "A terminal is a place. What drivers are paid used to be set here, and now belongs to pay plans: read payPlans.list, with archived any, before you read or set any pay here. Where there are plans, the pay settings of a terminal are those of the plan it became, for everyone on that plan: change the plan instead. Moving a driver to another terminal doesn't change their pay then. Where there are none, the company still pays by terminal, and rates, a pay schedule or per diem for everybody based at one can be set here. But never add or change a terminal to pay some drivers differently, such as those on one customer's work: that takes a fleet with a pay plan of its own. Suggest it, say that moving to pay plans can't be taken back, and wait for a yes. The skill driver-pay-plans has the steps.";
   if (id === "drivers.update")
     return "Another terminalId changes the driver's pay only in a company that still pays by terminal (payPlans.list is empty, with archived any).";
   if (id === "settings.minimumPay.put")
-    return "This is for the whole company. For one group, such as the drivers on one customer's work, set it on that group's pay plan instead (payPlans.minimumPay.put).";
+    return "This is for the whole company. For one group, such as the drivers on one customer's work, set it on that group's pay plan instead (payPlans.minimumPay.put). In a company without pay plans, read the skill driver-pay-plans first: making the first one moves the company to them for good.";
   return "";
 };
 
@@ -558,7 +560,7 @@ export class Toolbox {
     return [
       this.isOff(operation) ? offNote(operation) : "",
       describe(operation),
-      this.context.knowledge.catalog.operations.has("payPlans.list") ? aboutTerminalPay(operation) : "",
+      this.operations.has("payPlans.list") ? aboutTerminalPay(operation) : "",
     ]
       .filter(Boolean)
       .join("\n\n");
@@ -734,7 +736,8 @@ const AS_ASKED =
 /** What the agent is told once, about where it is and as whom. */
 export function instructions({ caller, knowledge, all }: ToolContext, skills: boolean): string {
   const history = knowledge.catalog.operations.get("events.list");
-  const plans = knowledge.catalog.operations.get("payPlans.list");
+  // Who may try a change of pay may see the plans, and has the skill.
+  const plans = knowledge.catalog.operations.get("payPlans.preview");
   const off = [
     ...new Set(
       [...knowledge.catalog.operations.values()]

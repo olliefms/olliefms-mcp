@@ -11,17 +11,17 @@ metadata:
 
 - A **terminal** is a place: where drivers are based.
 - A **fleet** is a group of drivers, trucks and trailers that run together, such as those on one customer's dedicated work.
-- A **pay plan** is how drivers are paid.
+- A **pay plan** is how a group of drivers is paid: rates, pay schedule, per diem and minimum pay.
 
 So to pay a group its own way, give it a fleet with a pay plan. Never add or change a terminal for that.
 
-A pay plan is how a group of drivers is paid: rates, pay schedule, per diem and minimum pay. Each driver is on one: their own (`payPlanId`), else their fleet's, else the company's (`isDefault`). A rate set on the driver, or on a trip, wins over the plan's. A rate the plan leaves out isn't set, while the pay schedule, per diem and minimum pay it leaves out are the company's.
+Each driver is on one plan: their own (`payPlanId`), else their fleet's, else the company's (`isDefault`). A rate set on the driver, or on a trip, wins over the plan's. A rate the plan leaves out isn't set, while the pay schedule, per diem and minimum pay it leaves out are the company's.
 
 `drivers.pay` says how one driver is paid now, and where each part comes from. `drivers.list` with `payPlanId` has everyone a plan pays.
 
 ## Any change
 
-1. Read `payPlans.list`. If it is empty with `archived` any too, the company still pays by terminal. A change for everybody based at one can still be made there. For anything else, such as other pay for some of them, suggest pay plans and see "From terminals to pay plans" below. If the person doesn't want to move, a driver can have rates and terms of their own (`drivers.update` with `payRates`, `drivers.perDiem.put`, `drivers.minimumPay.put`).
+1. Read `payPlans.list`. If it is empty with `archived` any too, the company still pays by terminal. New rates, a pay schedule or per diem for everybody based at one can still be set there. A minimum can't. For that, or other pay for some of them, suggest pay plans and see "From terminals to pay plans" below. If the person doesn't want to move, a driver can have rates and terms of their own (`drivers.update` with `payRates`, `drivers.perDiem.put`, `drivers.minimumPay.put`).
 2. Settle with the person who it is for, what changes and from when:
    - Rates count for trips dispatched from now on. One already dispatched keeps its own. But a minimum in miles that names no `ratePerMile` pays its missing miles at the driver's rate of today, on every statement not yet approved. The preview doesn't show that.
    - A pay schedule counts for statements started after it.
@@ -45,14 +45,18 @@ A rate by the mile is in dollars: 55 cents is 0.55. One driver's own rate is `dr
 
 The drivers on one dedicated account are to be guaranteed $1,750 a week, with a safety bonus on top. The company has pay plans.
 
-1. Read `drivers.pay` of each: which plan they are on, and which rates or terms are their own. Those stay, and win over any plan.
-2. `payPlans.create` with a name such as "Dedicated" and `copyFrom` the plan they are on, so that everything else stays. If they are on different plans, ask which one to start from.
-3. `payPlans.minimumPay.put` on the new plan: `basis` pay, `amount` 1750, `per` week. Nobody is on it yet. By default a bonus is paid on top of the guarantee (`countsBonuses` false). It counts from the first pay period that begins on `startsOn` or later, which is today when left out. It is for company drivers: an owner-operator has a minimum only by terms of their own.
-4. `payPlans.preview` with their `driverIds` and the new `payPlanId`. Show the person, and wait for a yes.
-5. `fleets.create` with that `payPlanId`, or `fleets.update` if they have a fleet, then `fleets.addMembers`. Say first who would leave another fleet.
-6. Whoever has a `payPlanId` of their own isn't reached by the fleet's: clear it with `drivers.update`, `payPlanId` null, once they are in the fleet. After a move from terminals that is most of those who weren't at the main one.
-7. Read `drivers.pay` of each again. `chosenBy` is `fleet`, and `minimumPay` has the 1750.
-8. The bonus is a program with the fleet in `fleetIds`: see the skill `driver-bonuses`.
+1. Read `drivers.pay` of each: the plan they are on, and which rates or terms are their own. Those win over any plan.
+2. `payPlans.create` with a name such as "Dedicated", `isDefault` left out, and `copyFrom` the plan they are on, so that the rest stays as it is. If they are on different plans, ask which to start from: the others' rates, per diem or minimum change with it.
+3. Settle when the guarantee begins. It counts for pay periods that begin on `startsOn` or later. Left out, that is today, but where the plan it was copied from or the company has a minimum already, it is that one's day, and the new amount then counts on every statement not yet approved. To cover the period under way, send its first day, at most 35 days back.
+4. Read `payPlans.minimumPay.get` of the new plan, then `payPlans.minimumPay.put`: `basis` pay, `amount` 1750, `per` week, and every field of `own` that is to stay. Nobody is on the plan yet. By default a bonus is paid on top of it (`countsBonuses` false).
+5. `payPlans.preview` with their `driverIds` and the new `payPlanId`. Show the person:
+   - each driver before and after, and anyone whose minimum doesn't become 1750. A company driver with minimum terms of their own keeps those until they are taken away (`drivers.minimumPay.delete`), if the person wants that. An owner-operator has one only by terms of their own.
+   - who would leave another fleet. A bonus program for that fleet, or for the plan they leave, no longer counts them (`bonusPrograms.list`).
+   - that the last period's statements are best approved first: what is on none yet is paid by the new plan.
+6. When they agree, `fleets.create` with the new `payPlanId`, then `fleets.addMembers`. Give a fleet they already have the plan (`fleets.update`) only if nobody else is in it: it would change the others' pay too.
+7. Whoever has a `payPlanId` of their own isn't reached by the fleet's: once they are in the fleet, clear it with `drivers.update`, `payPlanId` null. After a move from terminals that is most of those who weren't at the main one.
+8. Read `drivers.pay` of each again. `chosenBy` is `fleet`, and `minimumPay` is as in the preview.
+9. The bonus is a program with the fleet in `fleetIds`: see the skill `driver-bonuses`.
 
 ## From terminals to pay plans
 

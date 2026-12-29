@@ -292,6 +292,15 @@ describe("the toolbox", () => {
       "terminals.perDiem.put",
     ])
       expect(box(fetch).explainOperation(operation(id)), id).toContain("now belongs to pay plans");
+    // Who may not see the plans isn't sent to look at them.
+    const dispatcher = new Toolbox({
+      api: new Api("", fetch),
+      caller: caller({ scopes: new Set(["drivers:write", "terminals:write"]) }),
+      knowledge,
+      files,
+      all: false,
+    });
+    expect(dispatcher.explainOperation(operation("drivers.update"))).not.toContain("Another terminalId");
     for (const words of ["terminal minimum pay", "weekly guarantee for a dedicated account"])
       expect(
         box(fetch)
