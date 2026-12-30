@@ -1065,7 +1065,12 @@ it("takes in a toll file, and books what was checked", async () => {
     groups: [{ expenseId: null, truckId, amount: 12.5 }],
     left: { unmatched: 1 },
   });
-  const { groups } = await book({});
+  const changed = await use(owner, "make_change", {
+    operation: "tolls.book",
+    input: { importId: taken.id, expectedAmount: 99 },
+  });
+  expect(changed.failed).toBe(true);
+  const { groups } = await book({ expectedAmount: 12.5 });
   const made = await run("read_data", "expenses.get", { id: groups[0].expenseId });
   expect(made).toMatchObject({ category: "toll", status: "submitted" });
 
