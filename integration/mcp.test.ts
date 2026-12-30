@@ -1118,6 +1118,27 @@ it("lets a customer's loose times be said, and a strict load differ", async () =
   });
 });
 
+it("lists an expense that waits, until the person has decided", async () => {
+  const run = async (tool: string, operation: string, input: object) => {
+    const said = await use(owner, tool, { operation, input });
+    expect(said.failed, said.text).toBe(false);
+    return said.json();
+  };
+  const spent = await run("make_change", "expenses.create", {
+    category: "supplies",
+    amount: 7,
+    incurredOn: "2026-12-01",
+    paidBy: "company",
+  });
+  const waiting = async () => {
+    const { items } = await run("read_data", "attention.list", { section: "expenses", limit: 200 });
+    return items.filter((item: { subject: { id: string } }) => item.subject.id === spent.id);
+  };
+  expect(await waiting()).toMatchObject([{ kind: "expense_to_review", facts: { cost: 7 } }]);
+  await run("make_change", "expenses.review", { id: spent.id, decision: "approve" });
+  expect(await waiting()).toEqual([]);
+});
+
 it("says how the company did, and nothing of it to a driver", async () => {
   const said = await use(owner, "read_data", { operation: "performance.get", input: { every: 14 } });
   expect(said.failed, said.text).toBe(false);
