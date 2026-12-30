@@ -1179,10 +1179,24 @@ it("leases a truck to a carrier, whose permit then counts for it", async () => {
   expect(await counts()).not.toContain(permit.id);
 });
 
-it("finds what nobody has filed", async () => {
-  const unfiled = await use(owner, "documents_list", { linked: false, sort: "-createdAt" });
-  expect(unfiled.failed, unfiled.text).toBe(false);
-  for (const item of unfiled.json().items) expect(item.about).toEqual([]);
+it("finds what nobody has filed, and leaves out what is", async () => {
+  const run = async (tool: string, operation: string, input: object) => {
+    const said = await use(owner, tool, { operation, input });
+    expect(said.failed, said.text).toBe(false);
+    return said.json();
+  };
+  const page = { name: "scan.png", base64: PNG.toString("base64") };
+  const upload = (title: string) =>
+    run("make_change", "documents.create", { type: "other", title, files: [page] });
+  const [loose, filed] = [await upload("Loose paper"), await upload("Filed paper")];
+  await run("make_change", "documents.update", { id: filed.id, links: [{ kind: "load", id: loadId }] });
+  const unfiled = await use(owner, "documents_list", { linked: false, shared: false, sort: "-createdAt" });
+  const ids = unfiled.json().items.map((d: { id: string }) => d.id);
+  expect(ids).toContain(loose.id);
+  expect(ids).not.toContain(filed.id);
+  expect(await run("read_data", "documents.get", { id: filed.id })).toMatchObject({
+    about: [{ kind: "load", id: loadId }],
+  });
 });
 
 it("says how the company did, and nothing of it to a driver", async () => {

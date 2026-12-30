@@ -277,6 +277,14 @@ describe("the toolbox", () => {
     expect(all.explainOperation(operation("compliance.records.create"))).toContain("once with carrierId");
     expect(all.search("lease agreement landstar")[0]?.id).toBe("leases.create");
     expect(all.search("landstar statement")[0]?.id).toBe("carrierStatements.create");
+    const near = (query: string) =>
+      all
+        .search(query)
+        .slice(0, 4)
+        .map((o) => o.id);
+    expect(near("landstar permits")).toContain("compliance.records.create");
+    expect(near("add a truck")).toContain("trucks.create");
+    expect(near("upload scan")).toContain("documents.create");
   });
 
   it("shows what tolls would be booked before they are", () => {

@@ -64,6 +64,8 @@ const LASTING_IDS = new Set([
   "bonusAwards.keep",
   // A payment, approved expenses and what a load still owes, all at once.
   "carrierStatements.record",
+  // Takes a carrier's permits and insurance from every truck on it, or shows drivers the pay in it.
+  "leases.update",
   // All of a company's records at once. It can't be undone.
   "v2Import.import",
   "webhooks.retryDelivery",

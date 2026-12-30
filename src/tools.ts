@@ -486,7 +486,7 @@ const aboutGrace = ({ id }: Operation) =>
 
 const aboutDocuments = ({ id }: Operation) => {
   if (id === "documents.list")
-    return "To find what nobody has filed, use linked false with sort -createdAt. Then open the pages to see what each is before you link it (documents.update), and ask when it isn't plain which record it belongs to. An empty links doesn't mean that a document is unused: about has the bills, payments and other records that name it, and aboutHidden counts those your person may not see. q looks in titles, notes, tags and file names, not in what is on the page.";
+    return "To find what nobody has filed, use linked false and shared false with sort -createdAt: one shared with drivers, such as a handbook, is in its place without a record. Then open the pages to see what each is before you link it (documents.update), and ask when it isn't plain which record it belongs to. An empty links doesn't mean that a document is unused: about has the bills, payments and other records that name it, and aboutHidden counts those your person may not see (a driver isn't told of either). q looks in titles, notes, tags and file names, not in what is on the page.";
   if (id === "documents.update")
     return "links and audience each replace all of theirs: send back those that stay.";
   if (id === "documents.archive")
@@ -496,7 +496,7 @@ const aboutDocuments = ({ id }: Operation) => {
 
 const aboutLeases = ({ id }: Operation) => {
   if (id === "leases.create" || id === "leases.update")
-    return "While a truck is on a lease, the carrier's permits and insurance count for it, and from the day after endsOn (the last day) they don't: it may then be refused at dispatch, so say so before you end one. agreementInCab shows the drivers what the carrier pays: leave it out unless the person asks for just that.";
+    return "While a truck is on a lease, the carrier's permits and insurance count for it, and from the day after endsOn (the last day) they don't: the truck then needs its own, so say so before you end one. Dispatch doesn't refuse for a paper that is missing. truckIds are on it from the first day: use leases.addTrucks for one that came later. agreementInCab shows the drivers what the carrier pays: leave it out unless the person asks for just that.";
   if (id === "leases.removeTruck")
     return "entryId is the id in the lease's trucks, not the truck's. removedOn is the first day it is off, today when left out: ask. From then the carrier's permits and insurance no longer count for the truck.";
   if (id === "compliance.records.create")
@@ -535,11 +535,14 @@ const SEARCH_WORDS: Record<string, string> = {
   "performance.get": "performance, results, kpi, dashboard, idle trucks, top customers, on-time percentage",
   "carrierStatements.create": "landstar, statement from the carrier we are leased to",
   "carrierStatements.loads": "loads the carrier underpaid",
+  "trucks.create": "add a new truck",
+  "trucks.update": "sell, retire, remove a truck",
+  "compliance.records.create": "landstar permits, enter a carrier's insurance policy",
   "leases.create": "leased to landstar, under their authority",
   "tolls.import": "bestpass, prepass, ezpass, e-zpass toll statement",
   "tolls.totals": "what we spent, spend on tolls",
   "expenses.create": "add a toll receipt",
-  "documents.list": "unfiled, unlinked paper, scan, lost document",
+  "documents.list": "unfiled, unlinked paper, lost document",
   "invoices.recordPayment": "add, enter a payment",
 };
 
