@@ -265,6 +265,28 @@ describe("the toolbox", () => {
     expect(all.explainOperation(operation("customers.list"))).not.toContain("arrivalGraceMinutes is how");
   });
 
+  it("doesn't take a document without links for an unused one", () => {
+    const all = box(fakeFetch({}).fetch);
+    expect(all.explainOperation(operation("documents.archive"))).toContain("aboutHidden");
+    expect(all.search("unfiled documents")[0]?.id).toBe("documents.list");
+  });
+
+  it("knows that a carrier's papers go with the lease", () => {
+    const all = box(fakeFetch({}).fetch);
+    expect(all.explainOperation(operation("leases.create"))).toContain("what the carrier pays");
+    expect(all.explainOperation(operation("compliance.records.create"))).toContain("once with carrierId");
+    expect(all.search("lease agreement landstar")[0]?.id).toBe("leases.create");
+    expect(all.search("landstar statement")[0]?.id).toBe("carrierStatements.create");
+    const near = (query: string) =>
+      all
+        .search(query)
+        .slice(0, 4)
+        .map((o) => o.id);
+    expect(near("landstar permits")).toContain("compliance.records.create");
+    expect(near("add a truck")).toContain("trucks.create");
+    expect(near("upload scan")).toContain("documents.create");
+  });
+
   it("shows what tolls would be booked before they are", () => {
     const all = box(fakeFetch({}).fetch);
     expect(operation("tolls.previewImport").risk).toBe("read");

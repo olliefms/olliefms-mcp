@@ -484,6 +484,26 @@ const aboutGrace = ({ id }: Operation) =>
     ? "arrivalGraceMinutes is how long after the appointment a truck still isn't late: a stop's own counts first, then the load's, then the customer's. 0 is strict, null goes by the next one. Leave it out unless the person says how loose the appointments are, and enter the times themselves as the paper gives them. A customer's counts for past loads at once: on-time figures, the attention list and bonuses not decided yet change with it, and one decided keeps its amount but may come up for review again as changed. On an invoiced load only the load's own can still be set, not a stop's."
     : "";
 
+const aboutDocuments = ({ id }: Operation) => {
+  if (id === "documents.list")
+    return "To find what nobody has filed, use linked false and shared false with sort -createdAt: one shared with drivers, such as a handbook, is in its place without a record. Then open the pages to see what each is before you link it (documents.update), and ask when it isn't plain which record it belongs to. An empty links doesn't mean that a document is unused: about has the bills, payments and other records that name it, and aboutHidden counts those your person may not see (a driver isn't told of either). q looks in titles, notes, tags and file names, not in what is on the page.";
+  if (id === "documents.update")
+    return "links and audience each replace all of theirs: send back those that stay.";
+  if (id === "documents.archive")
+    return "First look at about and aboutHidden in documents.get, where they are given: one that a record uses, or that has hidden ones, is archived only when the person says so knowing that. No links doesn't mean unused.";
+  return "";
+};
+
+const aboutLeases = ({ id }: Operation) => {
+  if (id === "leases.create" || id === "leases.update")
+    return "While a truck is on a lease, the carrier's permits and insurance count for it, and from the day after endsOn (the last day) they don't: the truck then needs its own, so say so before you end one. Dispatch doesn't refuse for a paper that is missing. truckIds are on it from the first day: use leases.addTrucks for one that came later. agreementInCab shows the drivers what the carrier pays: leave it out unless the person asks for just that.";
+  if (id === "leases.removeTruck")
+    return "entryId is the id in the lease's trucks, not the truck's. removedOn is the first day it is off, today when left out: ask. From then the carrier's permits and insurance no longer count for the truck.";
+  if (id === "compliance.records.create")
+    return "A paper issued to a carrier the company is leased to is recorded once with carrierId, not on each truck or as the company's own: it counts for every truck leased to that carrier (leases.list). The holder can't be changed later.";
+  return "";
+};
+
 const aboutTolls = ({ id }: Operation) => {
   switch (id) {
     case "tolls.previewImport":
@@ -515,9 +535,14 @@ const SEARCH_WORDS: Record<string, string> = {
   "performance.get": "performance, results, kpi, dashboard, idle trucks, top customers, on-time percentage",
   "carrierStatements.create": "landstar, statement from the carrier we are leased to",
   "carrierStatements.loads": "loads the carrier underpaid",
+  "trucks.create": "add a new truck",
+  "trucks.update": "sell, retire, remove a truck",
+  "compliance.records.create": "landstar permits, enter a carrier's insurance policy",
+  "leases.create": "leased to landstar, under their authority",
   "tolls.import": "bestpass, prepass, ezpass, e-zpass toll statement",
   "tolls.totals": "what we spent, spend on tolls",
   "expenses.create": "add a toll receipt",
+  "documents.list": "unfiled, unlinked paper, lost document",
   "invoices.recordPayment": "add, enter a payment",
 };
 
@@ -555,6 +580,8 @@ const describe = (operation: Operation) =>
     aboutCarrierStatements(operation),
     aboutTolls(operation),
     aboutGrace(operation),
+    aboutDocuments(operation),
+    aboutLeases(operation),
     SOMEBODYS_WORD[operation.id],
   ]
     .filter((part, i, all) => part && all.indexOf(part) === i)
