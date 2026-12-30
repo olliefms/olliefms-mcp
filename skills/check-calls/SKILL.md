@@ -15,6 +15,6 @@ metadata:
    Hours from `hos.available` with an `estimate` were carried on from what the truck did: 30 minutes parked is taken as a break, 10 hours as a rest. Call them an estimate, and don't ask the driver to confirm them. Where `now` is null there are no hours to go by: say so, and why (`unusable`). Hours read off the log settle it.
    With tracking on, what you record here and on the stops is what the customer sees, and may be emailed to them at once.
 4. Arrivals and departures go on the stop (`trips.updateStop`), as local time there. An earlier stop has to be departed or skipped first. A time marked `geofence` came from the truck itself: don't overwrite it with a guess.
-5. If the ETA is past the appointment, say by how much and who needs to hear it. Draft the message to the broker; don't send it until told to.
+5. If the ETA is past the appointment, say by how much and who needs to hear it. Where the stop has an `arrivalGrace`, a truck within that many `minutes` isn't counted as late here (`runningLateMinutes` is null), but the booked time is still what the customer has. Don't tell a driver or a customer of the grace: it is the office's own. Draft the message to the broker; don't send it until told to.
 
 Never enter an ETA, a time or a place that nobody gave you.

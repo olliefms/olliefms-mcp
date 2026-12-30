@@ -8422,6 +8422,10 @@
             "type": "boolean",
             "description": "A BOL stands in for a missing POD"
           },
+          "arrivalGraceMinutes": {
+            "type": ["integer", "null"],
+            "description": "How long after an appointment this customer's trucks may come and not be late, unless the load or the stop sets its own. Null: no grace"
+          },
           "invoiceDelivery": {
             "type": "object",
             "properties": {
@@ -8485,6 +8489,7 @@
           "notes",
           "requiredDocuments",
           "podFromBol",
+          "arrivalGraceMinutes",
           "invoiceDelivery",
           "archived",
           "archivedAt",
@@ -8609,6 +8614,12 @@
           },
           "podFromBol": {
             "type": "boolean"
+          },
+          "arrivalGraceMinutes": {
+            "type": ["integer", "null"],
+            "minimum": 0,
+            "maximum": 10080,
+            "description": "For a customer whose appointments are loose. Counts for all its loads that set none of their own, past ones too; bonuses already approved stay as they are. Null: no grace"
           },
           "invoiceDelivery": {
             "type": "object",
@@ -8759,6 +8770,12 @@
           },
           "podFromBol": {
             "type": "boolean"
+          },
+          "arrivalGraceMinutes": {
+            "type": ["integer", "null"],
+            "minimum": 0,
+            "maximum": 10080,
+            "description": "For a customer whose appointments are loose. Counts for all its loads that set none of their own, past ones too; bonuses already approved stay as they are. Null: no grace"
           },
           "invoiceDelivery": {
             "type": "object",
@@ -8930,6 +8947,10 @@
           "notes": {
             "type": ["string", "null"],
             "description": "For the office only"
+          },
+          "arrivalGraceMinutes": {
+            "type": ["integer", "null"],
+            "description": "The load's own, over the customer's; null: none of its own"
           },
           "tags": {
             "type": "array",
@@ -9112,6 +9133,24 @@
           "notes": {
             "type": ["string", "null"]
           },
+          "arrivalGraceMinutes": {
+            "type": ["integer", "null"],
+            "description": "This stop's own, over the load's and the customer's; null: none of its own"
+          },
+          "arrivalGrace": {
+            "type": "object",
+            "properties": {
+              "minutes": {
+                "type": "integer"
+              },
+              "source": {
+                "type": ["string", "null"],
+                "enum": ["stop", "load", "customer", null]
+              }
+            },
+            "required": ["minutes", "source"],
+            "description": "What counts for the stop, and whose it is: a truck is late only when it comes this many minutes after the end of the appointment. Source null: nobody set one, so 0"
+          },
           "facilityIssues": {
             "type": "array",
             "items": {
@@ -9154,6 +9193,8 @@
           "reference",
           "label",
           "notes",
+          "arrivalGraceMinutes",
+          "arrivalGrace",
           "facilityIssues",
           "trip"
         ]
@@ -9489,6 +9530,12 @@
             "type": ["string", "null"],
             "maxLength": 10000
           },
+          "arrivalGraceMinutes": {
+            "type": ["integer", "null"],
+            "minimum": 0,
+            "maximum": 10080,
+            "description": "Minutes after its appointments a truck may come and not be late; 0: none. Null: the customer's. Can be changed on an invoiced load too"
+          },
           "tags": {
             "type": "array",
             "items": {
@@ -9567,6 +9614,12 @@
           "notes": {
             "type": ["string", "null"],
             "maxLength": 10000
+          },
+          "arrivalGraceMinutes": {
+            "type": ["integer", "null"],
+            "minimum": 0,
+            "maximum": 10080,
+            "description": "Minutes after the appointment a truck may come and not be late; 0: none. Null: the load's"
           }
         },
         "required": ["type", "facilityId"],
@@ -9679,6 +9732,12 @@
             "type": ["string", "null"],
             "maxLength": 10000
           },
+          "arrivalGraceMinutes": {
+            "type": ["integer", "null"],
+            "minimum": 0,
+            "maximum": 10080,
+            "description": "Minutes after its appointments a truck may come and not be late; 0: none. Null: the customer's. Can be changed on an invoiced load too"
+          },
           "tags": {
             "type": "array",
             "items": {
@@ -9762,6 +9821,12 @@
           "notes": {
             "type": ["string", "null"],
             "maxLength": 10000
+          },
+          "arrivalGraceMinutes": {
+            "type": ["integer", "null"],
+            "minimum": 0,
+            "maximum": 10080,
+            "description": "Minutes after the appointment a truck may come and not be late; 0: none. Null: the load's"
           }
         },
         "additionalProperties": false
@@ -9850,6 +9915,12 @@
           "notes": {
             "type": ["string", "null"],
             "maxLength": 10000
+          },
+          "arrivalGraceMinutes": {
+            "type": ["integer", "null"],
+            "minimum": 0,
+            "maximum": 10080,
+            "description": "Minutes after the appointment a truck may come and not be late; 0: none. Null: the load's"
           }
         },
         "additionalProperties": false
@@ -11885,6 +11956,11 @@
                     "chosen": {
                       "type": "boolean"
                     },
+                    "choice": {
+                      "type": ["string", "null"],
+                      "enum": ["apply", "settle", "extra", "counted", null],
+                      "description": "On a draft, what was chosen in loads, also where treatment differs. Send it back to keep it. Null: nothing chosen, or no draft"
+                    },
                     "reason": {
                       "type": ["string", "null"],
                       "enum": [
@@ -11940,6 +12016,7 @@
                     "loadNumber",
                     "treatment",
                     "chosen",
+                    "choice",
                     "reason",
                     "note",
                     "quoted",
@@ -23254,7 +23331,7 @@
           "verdict": {
             "type": "string",
             "enum": ["on_time", "late", "unknown"],
-            "description": "late: an appointment is missed. on_time: every one is made with the hours entered. unknown: nothing says late, but hours, miles or appointments are missing"
+            "description": "late: an appointment is missed, by more than the stop's arrivalGrace. on_time: every one is made with the hours entered. unknown: nothing says late, but hours, miles or appointments are missing"
           },
           "notice": {
             "type": "string"
@@ -29097,7 +29174,7 @@
           },
           "lateMinutes": {
             "type": ["integer", "null"],
-            "description": "Minutes the arrival came after the appointment (its window's end); 0 on time; null when either is missing"
+            "description": "Minutes the arrival came after the appointment (its window's end); 0 on time, which is up to the stop's arrivalGrace after it; null when either is missing, or the arrival is the very moment of the departure, as on many stops moved from v2 where only that was known"
           },
           "dwellMinutes": {
             "type": ["integer", "null"],
@@ -29119,7 +29196,21 @@
           },
           "runningLateMinutes": {
             "type": ["integer", "null"],
-            "description": "Not reached yet and the ETA is past the end of the appointment window (or the set time) by this many minutes; null otherwise"
+            "description": "Not reached yet and the ETA is past the end of the appointment window (or the set time) by this many minutes; null otherwise, and while it is within the stop's arrivalGrace"
+          },
+          "arrivalGrace": {
+            "type": ["object", "null"],
+            "properties": {
+              "minutes": {
+                "type": "integer"
+              },
+              "source": {
+                "type": ["string", "null"],
+                "enum": ["stop", "load", "customer", null]
+              }
+            },
+            "required": ["minutes", "source"],
+            "description": "How many minutes after the appointment a truck is still not late, and whose grace that is (source null: nobody set one). Set on the load, its stop or the customer. With loads:read only; null otherwise."
           },
           "etaOpensAt": {
             "type": ["string", "null"],
@@ -29175,6 +29266,7 @@
           "departureSource",
           "geofencePaused",
           "runningLateMinutes",
+          "arrivalGrace",
           "etaOpensAt",
           "facilityHours",
           "appointmentRequired",
@@ -29963,7 +30055,7 @@
         "properties": {
           "section": {
             "type": "string",
-            "enum": ["trips", "loads", "billing", "maintenance", "compliance"]
+            "enum": ["trips", "loads", "billing", "maintenance", "compliance", "expenses"]
           },
           "total": {
             "type": "integer"
@@ -29996,6 +30088,7 @@
               "trip_unassigned",
               "trip_held",
               "trip_unconfirmed",
+              "trip_miles_missing",
               "tablet_silent",
               "load_uncovered",
               "load_papers_missing",
@@ -30009,12 +30102,13 @@
               "defect_open",
               "compliance_expired",
               "compliance_expiring",
-              "ifta_return_due"
+              "ifta_return_due",
+              "expense_to_review"
             ]
           },
           "section": {
             "type": "string",
-            "enum": ["trips", "loads", "billing", "maintenance", "compliance"]
+            "enum": ["trips", "loads", "billing", "maintenance", "compliance", "expenses"]
           },
           "urgency": {
             "type": "string",
@@ -30023,7 +30117,7 @@
           "dueAt": {
             "type": ["string", "null"],
             "format": "date-time",
-            "description": "When it became, or becomes, a problem: the appointment, the end of the due day where the fleet is, the delivery, the report. Null when it is not by a time, or follows from one the caller may not see"
+            "description": "When it became, or becomes, a problem: the appointment, the end of the due day where the fleet is, the delivery, the report, when an expense was entered, or last sent back after a rejection. Null when it is not by a time, or follows from one the caller may not see"
           },
           "subject": {
             "$ref": "#/components/schemas/AttentionReference"
@@ -30033,7 +30127,7 @@
             "items": {
               "$ref": "#/components/schemas/AttentionReference"
             },
-            "description": "What else it touches: a trip's truck, drivers and the load of that stop; a load's or invoice's customer and loads; a defect's unit; a record's holder; a tablet's truck, with its trip under way and drivers"
+            "description": "What else it touches: a trip's truck, drivers and the load of that stop; a load's or invoice's customer and loads; a defect's unit; a record's holder; a tablet's truck, with its trip under way and drivers; an expense's driver, truck and trailer"
           },
           "facts": {
             "$ref": "#/components/schemas/AttentionFacts"
@@ -30044,6 +30138,7 @@
               "type": "string",
               "enum": [
                 "trips.update",
+                "trips.correctPay",
                 "trips.dispatch",
                 "trips.cancel",
                 "trips.updateStop",
@@ -30073,7 +30168,8 @@
                 "trailers.update",
                 "ifta.returns.file",
                 "devices.createPairingCode",
-                "devices.revoke"
+                "devices.revoke",
+                "expenses.review"
               ]
             },
             "minItems": 1,
@@ -30108,7 +30204,8 @@
               "maintenance_defect",
               "compliance_record",
               "ifta_return",
-              "device"
+              "device",
+              "expense"
             ]
           },
           "id": {
@@ -30117,7 +30214,7 @@
           },
           "label": {
             "type": "string",
-            "description": "What people call it: a trip, load, invoice or unit number, a name, a record's paper, a quarter. A defect's is its unit's number, a device's the tablet's name"
+            "description": "What people call it: a trip, load, invoice or unit number, a name, a record's paper, a quarter. A defect's is its unit's number, a device's the tablet's name, an expense's who was paid, else its category"
           }
         },
         "required": ["type", "id", "label"]
@@ -30226,6 +30323,14 @@
           "minutesWaiting": {
             "type": "integer"
           },
+          "missingMiles": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": ["loaded", "deadhead"]
+            },
+            "description": "trip_miles_missing"
+          },
           "missingDocuments": {
             "type": "array",
             "items": {
@@ -30239,7 +30344,7 @@
           },
           "amount": {
             "type": "number",
-            "description": "The load's revenue, or the invoice's total. Money is shown with rates:read only"
+            "description": "The load's revenue, or the invoice's total. These and an invoice's sums are shown with rates:read only"
           },
           "balance": {
             "type": "number"
@@ -30281,7 +30386,7 @@
           },
           "category": {
             "type": "string",
-            "description": "As a maintenance record's or defect's category"
+            "description": "As a maintenance record's, defect's or expense's category"
           },
           "description": {
             "type": "string",
@@ -30308,6 +30413,18 @@
           },
           "quarter": {
             "type": "string"
+          },
+          "vendor": {
+            "type": ["string", "null"],
+            "description": "expense_to_review: who was paid"
+          },
+          "cost": {
+            "type": "number",
+            "description": "expense_to_review: what the receipt says was paid"
+          },
+          "incurredOn": {
+            "type": "string",
+            "description": "expense_to_review: the day it was spent, YYYY-MM-DD"
           }
         }
       },
@@ -74713,10 +74830,10 @@
             "schema": {
               "type": "string",
               "enum": ["true"],
-              "description": "Recorded, with net pay whose day is not entered"
+              "description": "Recorded, with net pay whose day is not entered; history only left out"
             },
             "required": false,
-            "description": "Recorded, with net pay whose day is not entered",
+            "description": "Recorded, with net pay whose day is not entered; history only left out",
             "name": "unpaid",
             "in": "query"
           },
@@ -136715,7 +136832,7 @@
           {
             "schema": {
               "type": "string",
-              "enum": ["trips", "loads", "billing", "maintenance", "compliance"],
+              "enum": ["trips", "loads", "billing", "maintenance", "compliance", "expenses"],
               "description": "All of them when left out"
             },
             "required": false,
@@ -136733,6 +136850,7 @@
                 "trip_unassigned",
                 "trip_held",
                 "trip_unconfirmed",
+                "trip_miles_missing",
                 "tablet_silent",
                 "load_uncovered",
                 "load_papers_missing",
@@ -136746,7 +136864,8 @@
                 "defect_open",
                 "compliance_expired",
                 "compliance_expiring",
-                "ifta_return_due"
+                "ifta_return_due",
+                "expense_to_review"
               ]
             },
             "required": false,
@@ -137086,7 +137205,7 @@
             }
           },
           "429": {
-            "description": "The company is reading many long lists at once (rate-limited)",
+            "description": "The company is reading many long lists at once (too-many-requests)",
             "content": {
               "application/problem+json": {
                 "schema": {

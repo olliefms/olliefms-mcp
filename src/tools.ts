@@ -411,7 +411,7 @@ const aboutTimes = ({ id, answerFields }: Operation) => {
   if (id === "trips.hoursPlan")
     return "When each stop is reached, breaks and rests counted: an estimate for an arrival nobody has given, so call it that. Read warnings first: with miles_unknown, progress_estimated, truck_moved, busy_elsewhere, earlier_trip_unplanned or no_driver don't give its times as an arrival. Nor before the first stop is reached when the truck has sent no position in the last two hours: the plan then has it set off just now. A verdict of unknown is not a yes. Where a driver's assumedRested is true, say that there are no usable hours for them and it takes them as fully rested, so it can be later still. rest_estimated means that it takes the time the truck stood parked for the driver's rest, which is part of the estimate. Its driving is at one average speed (averageSpeedMph): don't add up its events for the drive that is left. trips.route has that by road, where it is known: truck.milesToNextStop and truck.minutesToNextStop.";
   if (id === "attention.list")
-    return "A trip that isn't listed can still be late, so don't say that all the others are on time. trip_late says in basis how it is known. passed: the appointment has gone by, and unless a later ETA was given, minutesLate is only how late it is so far, not when it arrives. eta: the ETA somebody gave is past it. plan: by the hours entered, for whoever may read hours. With hoursEstimated true, a driver's hours were carried on since by what the truck was seen to do: call it an estimate. best_case: even a fully rested driver can't get there in time from where the truck was last known to be, so say that it will be late, by at least minutesLate and often more. best_case needs a position or a stop time from this trip, and an older OllieFMS doesn't have it. A trip that is late because its drivers have to rest is listed as trip_hours_short instead, so read both kinds. What is only likely isn't listed. trips.hoursPlan gives an estimate for one trip: without hours entered it can say late, but not on time.";
+    return "A trip that isn't listed can still be late, so don't say that all the others are on time. trip_late says in basis how it is known. passed: the appointment has gone by, and unless a later ETA was given, minutesLate is only how late it is so far, not when it arrives. eta: the ETA somebody gave is past it. plan: by the hours entered, for whoever may read hours. With hoursEstimated true, a driver's hours were carried on since by what the truck was seen to do: call it an estimate. best_case: even a fully rested driver can't get there in time from where the truck was last known to be, so say that it will be late, by at least minutesLate and often more. best_case needs a position or a stop time from this trip, and an older OllieFMS doesn't have it. A trip that is late because its drivers have to rest is listed as trip_hours_short instead, so read both kinds. What is only likely isn't listed. trips.hoursPlan gives an estimate for one trip: without hours entered it can say late, but not on time. A stop within its arrivalGrace isn't listed as late either. trip_miles_missing: ask the person for the miles in missingMiles, never guess them. expense_to_review: only the person approves or rejects.";
   return "";
 };
 
@@ -467,7 +467,7 @@ const aboutCarrierStatements = ({ id }: Operation) => {
     case "carrierStatements.preview":
       return STATEMENT_SIGNS;
     case "carrierStatements.update":
-      return "lines and loads each replace all of theirs: read carrierStatements.get first, and send back every line with all it has that this takes (kind, category, loadId, truckId, gross, percent and so on, and as expenseIds the ids in its expenses), and every load whose chosen is true. A loadId of null means no load: leave it out to have the load looked for again. A treatment decides what happens to the company's money, and settle writes off what the carrier didn't pay: send only what the person chose.";
+      return "lines and loads each replace all of theirs: read carrierStatements.get first, and send back every line with all it has that this takes (kind, category, loadId, truckId, gross, percent and so on, and as expenseIds the ids in its expenses), and for every load whose choice isn't null, that choice as treatment, with its reason and note (an older OllieFMS has no choice: there the treatment of those whose chosen is true). A loadId of null means no load: leave it out to have the load looked for again. A treatment decides what happens to the company's money, and settle writes off what the carrier didn't pay: send only what the person chose.";
     case "carrierStatements.record":
       return "Only after the person has seen the loads, checks and effects of carrierStatements.get, read just before, and said yes to them. It pays invoices, writes off what was settled and makes approved expenses, all at once. When it is refused, checks says what must be put right: don't choose a treatment or a category only to get it through.";
     case "carrierStatements.void":
@@ -478,6 +478,11 @@ const aboutCarrierStatements = ({ id }: Operation) => {
       return "";
   }
 };
+
+const aboutGrace = ({ id }: Operation) =>
+  /^(customers|loads)\.(create|update|updateStop)$/.test(id)
+    ? "arrivalGraceMinutes is how long after the appointment a truck still isn't late: a stop's own counts first, then the load's, then the customer's. 0 is strict, null goes by the next one. Leave it out unless the person says how loose the appointments are, and enter the times themselves as the paper gives them. A customer's counts for past loads at once: on-time figures, the attention list and bonuses not approved yet change with it."
+    : "";
 
 const aboutTolls = ({ id }: Operation) => {
   switch (id) {
@@ -500,7 +505,7 @@ const aboutTolls = ({ id }: Operation) => {
 
 const aboutResults = ({ id }: Operation) =>
   id === "performance.get"
-    ? "A group of figures that isn't there is one your person may not see, or one the company has switched off: it isn't zero. Revenue less spending isn't profit, as driver pay is in neither. accounting.profitAndLoss has that, but in full only for months closed in the books. Say how many loads lack revenue (loadsWithoutRevenue) and trips lack miles (tripsWithoutMiles) beside the figures they touch. previous is the same number of days just before, not the calendar month before. With many trucks the answer is long: ask for \"fields\" timeZone, current and previous first."
+    ? "A group of figures that isn't there is one your person may not see, or one the company has switched off: it isn't zero. Revenue less spending isn't profit, as driver pay is in neither. accounting.profitAndLoss has that, but in full only for months closed in the books. On time allows each stop its arrivalGrace. Say how many loads lack revenue (loadsWithoutRevenue) and trips lack miles (tripsWithoutMiles) beside the figures they touch. previous is the same number of days just before, not the calendar month before. With many trucks the answer is long: ask for \"fields\" timeZone, current and previous first."
     : "";
 
 /** What a search finds it by. All of the above would match whatever anyone looks for. */
@@ -549,6 +554,7 @@ const describe = (operation: Operation) =>
     aboutResults(operation),
     aboutCarrierStatements(operation),
     aboutTolls(operation),
+    aboutGrace(operation),
     SOMEBODYS_WORD[operation.id],
   ]
     .filter((part, i, all) => part && all.indexOf(part) === i)

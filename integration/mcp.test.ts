@@ -1096,6 +1096,28 @@ it("takes in a toll file, and books what was checked", async () => {
   });
 });
 
+it("lets a customer's loose times be said, and a strict load differ", async () => {
+  const run = async (tool: string, operation: string, input: object) => {
+    const said = await use(owner, tool, { operation, input });
+    expect(said.failed, said.text).toBe(false);
+    return said.json();
+  };
+  const name = `Loose ${Date.now()}`;
+  const customer = await run("make_change", "customers.create", { name });
+  await run("make_change", "customers.update", { id: customer.id, arrivalGraceMinutes: 240 });
+  const load = await run("make_change", "loads.create", {
+    customerId: customer.id,
+    kind: "administrative",
+    arrivalGraceMinutes: 0,
+  });
+  expect(load.arrivalGraceMinutes).toBe(0);
+  const back = await run("make_change", "loads.update", { id: load.id, arrivalGraceMinutes: null });
+  expect(back.arrivalGraceMinutes).toBeNull();
+  expect(await run("read_data", "customers.get", { id: customer.id })).toMatchObject({
+    arrivalGraceMinutes: 240,
+  });
+});
+
 it("says how the company did, and nothing of it to a driver", async () => {
   const said = await use(owner, "read_data", { operation: "performance.get", input: { every: 14 } });
   expect(said.failed, said.text).toBe(false);
