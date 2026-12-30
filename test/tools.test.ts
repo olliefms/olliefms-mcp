@@ -265,6 +265,12 @@ describe("the toolbox", () => {
     expect(all.explainOperation(operation("customers.list"))).not.toContain("arrivalGraceMinutes is how");
   });
 
+  it("doesn't take a document without links for an unused one", () => {
+    const all = box(fakeFetch({}).fetch);
+    expect(all.explainOperation(operation("documents.archive"))).toContain("aboutHidden");
+    expect(all.search("unfiled documents")[0]?.id).toBe("documents.list");
+  });
+
   it("shows what tolls would be booked before they are", () => {
     const all = box(fakeFetch({}).fetch);
     expect(operation("tolls.previewImport").risk).toBe("read");
