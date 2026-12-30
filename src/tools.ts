@@ -494,6 +494,16 @@ const aboutDocuments = ({ id }: Operation) => {
   return "";
 };
 
+const aboutLeases = ({ id }: Operation) => {
+  if (id === "leases.create" || id === "leases.update")
+    return "While a truck is on a lease, the carrier's permits and insurance count for it, and from the day after endsOn (the last day) they don't: it may then be refused at dispatch, so say so before you end one. agreementInCab shows the drivers what the carrier pays: leave it out unless the person asks for just that.";
+  if (id === "leases.removeTruck")
+    return "entryId is the id in the lease's trucks, not the truck's. removedOn is the first day it is off, today when left out: ask. From then the carrier's permits and insurance no longer count for the truck.";
+  if (id === "compliance.records.create")
+    return "A paper issued to a carrier the company is leased to is recorded once with carrierId, not on each truck or as the company's own: it counts for every truck leased to that carrier (leases.list). The holder can't be changed later.";
+  return "";
+};
+
 const aboutTolls = ({ id }: Operation) => {
   switch (id) {
     case "tolls.previewImport":
@@ -525,6 +535,7 @@ const SEARCH_WORDS: Record<string, string> = {
   "performance.get": "performance, results, kpi, dashboard, idle trucks, top customers, on-time percentage",
   "carrierStatements.create": "landstar, statement from the carrier we are leased to",
   "carrierStatements.loads": "loads the carrier underpaid",
+  "leases.create": "leased to landstar, under their authority",
   "tolls.import": "bestpass, prepass, ezpass, e-zpass toll statement",
   "tolls.totals": "what we spent, spend on tolls",
   "expenses.create": "add a toll receipt",
@@ -567,6 +578,7 @@ const describe = (operation: Operation) =>
     aboutTolls(operation),
     aboutGrace(operation),
     aboutDocuments(operation),
+    aboutLeases(operation),
     SOMEBODYS_WORD[operation.id],
   ]
     .filter((part, i, all) => part && all.indexOf(part) === i)

@@ -271,6 +271,14 @@ describe("the toolbox", () => {
     expect(all.search("unfiled documents")[0]?.id).toBe("documents.list");
   });
 
+  it("knows that a carrier's papers go with the lease", () => {
+    const all = box(fakeFetch({}).fetch);
+    expect(all.explainOperation(operation("leases.create"))).toContain("what the carrier pays");
+    expect(all.explainOperation(operation("compliance.records.create"))).toContain("once with carrierId");
+    expect(all.search("lease agreement landstar")[0]?.id).toBe("leases.create");
+    expect(all.search("landstar statement")[0]?.id).toBe("carrierStatements.create");
+  });
+
   it("shows what tolls would be booked before they are", () => {
     const all = box(fakeFetch({}).fetch);
     expect(operation("tolls.previewImport").risk).toBe("read");

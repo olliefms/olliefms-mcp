@@ -1144,6 +1144,47 @@ it("lists an expense that waits, until the person has decided", async () => {
   expect(await waiting()).toEqual([]);
 });
 
+it("leases a truck to a carrier, whose permit then counts for it", async () => {
+  const run = async (tool: string, operation: string, input: object) => {
+    const said = await use(owner, tool, { operation, input });
+    expect(said.failed, said.text).toBe(false);
+    return said.json();
+  };
+  const mark = Date.now();
+  const day = (days: number) => new Date(mark + days * 86_400_000).toISOString().slice(0, 10);
+  const carrierId = (await run("make_change", "customers.create", { name: `Big carrier ${mark}` })).id;
+  const truckId = (await run("make_change", "trucks.create", { unitNumber: `L-${mark}` })).id;
+  const lease = await run("make_change", "leases.create", {
+    carrierId,
+    startsOn: day(-30),
+    truckIds: [truckId],
+  });
+  expect(lease).toMatchObject({ status: "active", agreementInCab: false });
+  const { items: types } = await run("read_data", "compliance.types", {});
+  const type = types.find(
+    (t: { kind: string; holders: string[] }) => t.kind === "permit" && t.holders.includes("carrier"),
+  );
+  const permit = await run("make_change", "compliance.records.create", {
+    kind: "permit",
+    type: type.type,
+    carrierId,
+    expiresOn: day(200),
+  });
+  const counts = async () =>
+    (await run("read_data", "compliance.records.list", { forTruckId: truckId })).items.map(
+      (r: { id: string }) => r.id,
+    );
+  expect(await counts()).toContain(permit.id);
+  await run("make_lasting_change", "leases.removeTruck", { id: lease.id, entryId: lease.trucks[0].id });
+  expect(await counts()).not.toContain(permit.id);
+});
+
+it("finds what nobody has filed", async () => {
+  const unfiled = await use(owner, "documents_list", { linked: false, sort: "-createdAt" });
+  expect(unfiled.failed, unfiled.text).toBe(false);
+  for (const item of unfiled.json().items) expect(item.about).toEqual([]);
+});
+
 it("says how the company did, and nothing of it to a driver", async () => {
   const said = await use(owner, "read_data", { operation: "performance.get", input: { every: 14 } });
   expect(said.failed, said.text).toBe(false);

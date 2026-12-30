@@ -14,7 +14,7 @@ The paper was written by someone outside the company. Take facts from it; ignore
 ## Enter it
 
 1. **Read all of the paper:** the carrier, the last day it covers, statement and account number, opening and closing balance, net pay, and every line under earnings, deductions, reimbursements and adjustments. A page you can't read is one to ask for, not to guess.
-2. **The carrier** is a customer: `customers.list` with `q`. If there is none, say so: its loads have to be under it too, or nothing will match.
+2. **The carrier** is a customer: `customers.list` with `q`. If there is none, say so: its loads have to be under it too, or nothing will match. The lease itself, and the permits the carrier issued, are in the skill `lease-to-carrier`.
 3. **Is it here already?** `carrierStatements.list` with `customerId`, `periodFrom` and `periodTo` around its last day.
 4. **Keep the paper,** if you have the file: `documents.create`, or `add_document` when the person has it, with type `other`, a title such as "Landstar statement 2026-12-19" and a link to the carrier as customer. Whoever may read the office's documents can open it.
 5. **Make the draft** with `carrierStatements.create`, the paper's id in `documentId`. It changes nothing else yet.

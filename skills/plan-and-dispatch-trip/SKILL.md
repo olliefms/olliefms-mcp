@@ -17,7 +17,7 @@ metadata:
    - Read the trip again after a minute. `review` under `suggestedMiles` says when a person should look: `incomplete` (`issues` says what is missing, such as the trip before this one), `differs` (the entered number is well off the route's), or `empty` (the route's number is there but wasn't filled in). Whatever it says, when `loadedMiles` or `deadheadMiles` is empty and the suggestion has a number for it, show them that number and enter it only when they agree. It often comes from the server's own map of main roads (a leg's `provider` in `trips.route` is `highways`): usually close on long runs, it can be over a tenth out, is rougher across town, and ignores hazmat routing.
    - `notes` are read by the driver, `internalNotes` only by the office.
 5. **Dispatch** with `trips.dispatch` once the person agrees: it tells the driver. Repeat any `warnings` it answers. No warning about hours doesn't mean that the hours are there: it gives none where they can't be used.
-   - `compliance-expired` means a licence, medical card, inspection, registration or permit ran out. That has to be renewed, not worked around.
+   - `compliance-expired` means a licence, medical card, inspection, registration or permit ran out. That has to be renewed, not worked around. If it is held by the carrier that the truck is leased to, the new one comes from that carrier (the skill `lease-to-carrier`).
    - `on-another-trip` names something still out on another trip.
 
 `trips.undispatch` takes a dispatch back until the first stop is reached.
