@@ -252,6 +252,19 @@ describe("the toolbox", () => {
     }
   });
 
+  it("says whose a grace is, where one can be set", () => {
+    const all = box(fakeFetch({}).fetch);
+    for (const id of [
+      "customers.create",
+      "customers.update",
+      "loads.create",
+      "loads.update",
+      "loads.updateStop",
+    ])
+      expect(all.explainOperation(operation(id)), id).toContain("arrivalGraceMinutes is how long");
+    expect(all.explainOperation(operation("customers.list"))).not.toContain("arrivalGraceMinutes is how");
+  });
+
   it("shows what tolls would be booked before they are", () => {
     const all = box(fakeFetch({}).fetch);
     expect(operation("tolls.previewImport").risk).toBe("read");

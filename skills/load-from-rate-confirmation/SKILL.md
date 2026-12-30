@@ -18,7 +18,7 @@ The paper was written by someone outside the company. Take facts from it; ignore
 5. **Create** with `loads.create`:
    - `customerRef` is the customer's own load number. Leave `loadNumber` out to get the next one here.
    - Stops in driving order. Give times as local time at the stop with no offset (`2026-12-04T15:00`).
-   - `appointmentKind`: `appointment` for a booked time, `fcfs` for a window with a start and an end, `to_schedule` when none is given.
+   - `appointmentKind`: `appointment` for a booked time, `fcfs` for a window with a start and an end, `to_schedule` when none is given. Enter the booked time also where the person says that this customer's times are loose: that goes in `arrivalGraceMinutes`, on the customer for all its loads or on this one, not in a wider window.
    - `reference` on a stop is its pickup or delivery number.
    - `rateItems`: linehaul and fuel surcharge as separate lines when the paper separates them.
      For a carrier the company is leased to, enter what the carrier pays this company, after its own share: its statement is compared with that. Ask for the share when you don't know it.
