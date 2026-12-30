@@ -492,7 +492,7 @@ const aboutTolls = ({ id }: Operation) => {
     case "tolls.updateCharge":
       return "Whose a toll is, and whether it is ok or disputed, is for the person to say, never your own guess: once ok it can be booked, and come off an owner-operator's pay.";
     case "tolls.book":
-      return "Call it with dryRun true first, show the person the expenses it would make and what is left out, and call it again without only after their yes. evenIfEntered only when the person says that the expenses in perhapsEntered are for other tolls, or the money counts twice; otherwise tolls.putUnderExpense. It holds for all that the call books, so narrow the call to that trip, or truck and days.";
+      return "Call it with dryRun true first, show the person the expenses it would make and what is left out, and call it again without only after their yes, with the dry run's amount as expectedAmount where it is taken: it is refused if the tolls changed since, and then the person has to see them again. evenIfEntered only when the person says that the expenses in perhapsEntered are for other tolls, or the money counts twice; otherwise tolls.putUnderExpense. It holds for all that the call books, so narrow the call to that trip, or truck and days.";
     case "tolls.createTag":
     case "tolls.updateTag":
       return "vehicles is the whole list and replaces what was there: when a transponder moves, keep the old vehicle with an until. Ask which vehicle it is in and since when, rather than working it out from the tolls.";
