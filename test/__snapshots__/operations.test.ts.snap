@@ -220,6 +220,8 @@ exports[`the catalog > knows which operations are lasting 1`] = `
   "devices.cancelPairingCode",
   "devices.revoke",
   "documents.archive",
+  "driverReimbursements.record",
+  "driverReimbursements.undo",
   "drivers.daysAway.correct",
   "drivers.delete",
   "drivers.minimumPay.delete",

@@ -302,6 +302,13 @@ describe("the toolbox", () => {
         .slice(0, 3)
         .map((o) => o.id);
     expect(near("add payment")).toContain("invoices.recordPayment");
+    expect(near("reimburse driver")).toContain("driverReimbursements.record");
+    expect(near("driver already paid back by zelle")[0]).toBe("driverReimbursements.record");
+    expect(near("driver still owed for expenses")).toContain("expenses.list");
+    expect(first("record payment by check")).toBe("invoices.recordPayment");
+    expect(first("settlement paid by check")).toBe("settlements.pay");
+    const about = all.explainOperation(all.search("driver paid back zelle")[0] as Operation);
+    expect(about).toContain("recorded by mistake, the driver isn't paid");
     expect(near("add toll receipt")).toContain("expenses.create");
     expect(
       all

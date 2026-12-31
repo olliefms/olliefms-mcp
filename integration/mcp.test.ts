@@ -1264,6 +1264,57 @@ it("gives the company a theme with a logo, and takes it off again", async () => 
   expect(none.text).toContain("no-chrome");
 });
 
+it("records what a driver was paid back outside a statement, and takes it back", async () => {
+  const say = (tool: string, operation: string, input: object) => use(owner, tool, { operation, input });
+  const run = async (tool: string, operation: string, input: object) => {
+    const said = await say(tool, operation, input);
+    expect(said.failed, said.text).toBe(false);
+    return said.json();
+  };
+  const mark = Date.now();
+  const today = new Date(mark).toISOString().slice(0, 10);
+  const driverId = (await run("make_change", "drivers.create", { name: `Paid ${mark}` })).id;
+  const spend = async (amount: number) => {
+    const { id } = await run("make_change", "expenses.create", {
+      category: "scale",
+      amount,
+      incurredOn: today,
+      paidBy: "driver",
+      driverId,
+    });
+    await run("make_change", "expenses.review", {
+      id,
+      decision: "approve",
+      waiveDocuments: { reason: "Receipt lost" },
+    });
+    return id;
+  };
+  const expenseIds = [await spend(14.5), await spend(20)];
+  const owed = async () =>
+    (await run("read_data", "expenses.list", { owedToDriver: true, driverId })).items.map(
+      (e: { id: string }) => e.id,
+    );
+  expect((await owed()).sort()).toEqual([...expenseIds].sort());
+
+  const payment = { paidOn: today, method: "ach", reference: "trace 1" };
+  const short = await say("make_lasting_change", "driverReimbursements.record", {
+    ...payment,
+    expenseIds: expenseIds.slice(0, 1),
+    amount: 34.5,
+  });
+  expect(short.failed).toBe(true);
+  expect(short.text).toContain("14.5");
+  const paid = await run("make_lasting_change", "driverReimbursements.record", {
+    ...payment,
+    expenseIds,
+    amount: 34.5,
+  });
+  expect(paid).toMatchObject({ amount: 34.5, inBooks: false, undone: null });
+  expect(await owed()).toEqual([]);
+  await run("make_lasting_change", "driverReimbursements.undo", { id: paid.id, reason: "Wrong day" });
+  expect(await owed()).toHaveLength(2);
+});
+
 it("ran without a complaint in the log", () => {
   expect(world.problems).toEqual([]);
 });
