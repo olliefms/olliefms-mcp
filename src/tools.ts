@@ -528,7 +528,6 @@ const aboutResults = ({ id }: Operation) =>
     ? "A group of figures that isn't there is one your person may not see, or one the company has switched off: it isn't zero. Revenue less spending isn't profit, as driver pay is in neither. accounting.profitAndLoss has that, but in full only for months closed in the books. On time allows each stop its arrivalGrace. Say how many loads lack revenue (loadsWithoutRevenue) and trips lack miles (tripsWithoutMiles) beside the figures they touch. previous is the same number of days just before, not the calendar month before. With many trucks the answer is long: ask for \"fields\" timeZone, current and previous first."
     : "";
 
-/** What a search finds it by. All of the above would match whatever anyone looks for. */
 // Money a driver already has for expenses, which the next statement would pay again.
 const PAID_BACK: Record<string, string> = {
   "driverReimbursements.record":
@@ -537,6 +536,7 @@ const PAID_BACK: Record<string, string> = {
     "The next statement pays these expenses to the driver again. If the payment was only entered wrongly, record the right one straight after, before a statement is approved.",
 };
 
+/** What a search finds it by. All of the above would match whatever anyone looks for. */
 const SEARCH_WORDS: Record<string, string> = {
   "trips.route": "how far, miles left, distance, drive time to the next stop",
   "trips.hoursPlan": "eta, arrival time, on time or late",
@@ -550,9 +550,8 @@ const SEARCH_WORDS: Record<string, string> = {
   "tolls.import": "bestpass, prepass, ezpass, e-zpass toll statement",
   "tolls.totals": "what we spent, spend on tolls",
   "expenses.create": "add a toll receipt",
-  "expenses.list": "what a driver is still owed for expenses, not paid back yet",
-  "driverReimbursements.record":
-    "reimburse a driver, already paid back by zelle, bank transfer, check or cash",
+  "expenses.list": "what a driver is still owed for expenses",
+  "driverReimbursements.record": "reimburse a driver, driver already paid back outside a statement, zelle",
   "documents.list": "unfiled, unlinked paper, lost document",
   "invoices.recordPayment": "add, enter a payment",
 };

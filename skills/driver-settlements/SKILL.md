@@ -26,7 +26,7 @@ metadata:
      - `tripsToCome` are paid later, and by default give back what was made up for their days. If one only has to be completed, do that first.
    - Look at `skipped` deductions and what `carriedOut` moves to the next one.
 3. Put right what is wrong at its source: the trip (`trips.correctPay` once it is closed), the expense, or a one-off `payAdjustments.create` with a note the driver will understand. `settlements.hold` keeps a line for next time.
-   - A driver who already has the money for an expense, by bank transfer, check or cash, would be paid twice. See "Paid back already" below. Don't hold the line over for it, or call the expense paid by the company.
+   - A driver who already has the money for an expense, by bank transfer, check or cash, would be paid twice. See "Paid back already" below. Never call the expense paid by the company for it. Only where `driverReimbursements.record` may not be used, hold the line over with `settlements.hold`, and say that this has to be done again on every draft.
 4. Show the person a table: driver, earnings, deductions, net. Point out the ones you doubt.
 5. When they approve, `settlements.approve` with all four totals exactly as shown, and where `perDiem` isn't null its `taxFree` as `perDiemTaxFree`. `settlement-changed` means something moved since: read it again and show the new figures.
 6. `settlements.pay` only records that money was sent. It doesn't send any.
@@ -35,8 +35,12 @@ metadata:
 
 Where `driverReimbursements.record` may be used (an older OllieFMS doesn't have it):
 
-1. `expenses.list` with `owedToDriver` true and `driverId`: approved, and on no approved statement. Find the ones the payment covered. One that is still to be reviewed has to be approved first, as the person decides. If the driver agreed to less, it is reviewed again at less first, because each is paid back in full.
-2. Ask what you don't know: the day, the method, the amount that was really paid, and a trace or check number for `reference`, which the driver sees. When `accounting.getBooks` shows that the company keeps its books here, ask whether to post it (`inBooks`). Left out, nothing is posted, and the books go on showing the expenses as owed. If the payment was entered there by hand, that entry is reversed first, or the cost counts twice.
+1. `expenses.list` with `owedToDriver` true and `driverId`: approved, and on no approved statement. Find the ones the payment covered. One that isn't listed may be:
+   - **Not reviewed yet** (`expenses.list` with `status` `submitted`): it has to be approved first, as the person decides. If the driver agreed to less than was approved, it is reviewed again at less, because each is paid back in full. Where you may not use `expenses.review`, an owner, fleet manager or dispatcher does it.
+   - **On an approved statement** (`settlements.list`, `settlements.get`), so the driver gets it there too. If that isn't paid yet, say at once that it shouldn't be paid as it is. With their yes, `settlements.reopen` it, which takes that a later approved one is reopened and an open draft deleted first. Record this payment, read the statement again and approve it. If it is paid already, the driver has the money twice: tell the person. A deduction with `payAdjustments.create` takes it back, if they decide so.
+   - **The driver's own cost** (`chargeTo` `driver`, usual for an owner-operator): nothing is owed for it.
+   Also look in the draft and in `payAdjustments.list` for a deduction or an advance entered earlier for the same money. It has to go, or the driver loses that amount.
+2. Ask what you don't know: the day, the method, the amount that was really paid, and a trace or check number for `reference`, which the driver sees. When `accounting.getBooks` shows that the company keeps its books here, ask whether to post it (`inBooks`), always out of the bank account the books' rules name: say so if the money came from elsewhere. `books-not-open` means there are none here; if you may not read them, ask the person. Left out, nothing is posted, and the books go on showing the expenses as owed. If the payment was entered there by hand, that entry is reversed first and `inBooks` sent as true, or the cost counts twice.
 3. After their yes, `driverReimbursements.record` with that `amount`. If it is refused because the expenses come to something else, show the difference and look for the expense that is missing or too many. Never change the amount to make it fit.
 4. One transfer for several drivers is one payment for each, with the same `reference`.
 

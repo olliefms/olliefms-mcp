@@ -1264,10 +1264,6 @@ it("gives the company a theme with a logo, and takes it off again", async () => 
   expect(none.text).toContain("no-chrome");
 });
 
-it("ran without a complaint in the log", () => {
-  expect(world.problems).toEqual([]);
-});
-
 it("records what a driver was paid back outside a statement, and takes it back", async () => {
   const say = (tool: string, operation: string, input: object) => use(owner, tool, { operation, input });
   const run = async (tool: string, operation: string, input: object) => {
@@ -1317,4 +1313,8 @@ it("records what a driver was paid back outside a statement, and takes it back",
   expect(await owed()).toEqual([]);
   await run("make_lasting_change", "driverReimbursements.undo", { id: paid.id, reason: "Wrong day" });
   expect(await owed()).toHaveLength(2);
+});
+
+it("ran without a complaint in the log", () => {
+  expect(world.problems).toEqual([]);
 });
