@@ -529,6 +529,14 @@ const aboutResults = ({ id }: Operation) =>
     : "";
 
 /** What a search finds it by. All of the above would match whatever anyone looks for. */
+// Money a driver already has for expenses, which the next statement would pay again.
+const PAID_BACK: Record<string, string> = {
+  "driverReimbursements.record":
+    "Only when the person says the driver has the money: recorded by mistake, the driver isn't paid. Send amount as they or the bank give it, not as you added it up, so that a missing expense is noticed. When the company keeps its books here (accounting.getBooks), ask whether to post it (inBooks). Read back the driver, the day, the expenses and the total first.",
+  "driverReimbursements.undo":
+    "The next statement pays these expenses to the driver again. If the payment was only entered wrongly, record the right one straight after, before a statement is approved.",
+};
+
 const SEARCH_WORDS: Record<string, string> = {
   "trips.route": "how far, miles left, distance, drive time to the next stop",
   "trips.hoursPlan": "eta, arrival time, on time or late",
@@ -542,6 +550,9 @@ const SEARCH_WORDS: Record<string, string> = {
   "tolls.import": "bestpass, prepass, ezpass, e-zpass toll statement",
   "tolls.totals": "what we spent, spend on tolls",
   "expenses.create": "add a toll receipt",
+  "expenses.list": "what a driver is still owed for expenses, not paid back yet",
+  "driverReimbursements.record":
+    "reimburse a driver, already paid back by zelle, bank transfer, check or cash",
   "documents.list": "unfiled, unlinked paper, lost document",
   "invoices.recordPayment": "add, enter a payment",
 };
@@ -582,6 +593,7 @@ const describe = (operation: Operation) =>
     aboutGrace(operation),
     aboutDocuments(operation),
     aboutLeases(operation),
+    PAID_BACK[operation.id],
     SOMEBODYS_WORD[operation.id],
   ]
     .filter((part, i, all) => part && all.indexOf(part) === i)

@@ -302,6 +302,9 @@ describe("the toolbox", () => {
         .slice(0, 3)
         .map((o) => o.id);
     expect(near("add payment")).toContain("invoices.recordPayment");
+    expect(near("reimburse driver")).toContain("driverReimbursements.record");
+    expect(near("driver already paid back by zelle")[0]).toBe("driverReimbursements.record");
+    expect(near("expenses not paid back yet")).toContain("expenses.list");
     expect(near("add toll receipt")).toContain("expenses.create");
     expect(
       all
